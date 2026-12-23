@@ -102,6 +102,8 @@ Hold Space or **Tuck** in the air to cushion the landing. Release grabs before t
 
 Use Esc to pause or resume, R to restart, M to toggle audio and H to hide or restore the HUD.
 
+Pause to change **Resolution**. **Auto** adjusts the 3D view during play. Pick **100%**, **85%**, **70%** or **50%** to lock the scale. Lower settings can smooth out the ride while the HUD stays sharp. Your browser remembers the choice.
+
 ## Freestyle scoring
 
 Gold by the speedometer shows the pending base score and multiplier. Land cleanly to see every move and one total for the jump. The moves stay on screen as Perfect and Combo bonuses apply. A rough landing loses the pending score and breaks the combo.
@@ -128,6 +130,7 @@ Each different consecutive landing raises the next multiplier by 0.25 up to 2×.
 - `npm run multiplayer:test` runs two independent Chromium players through the local game server at `127.0.0.1:8787`. It checks race times, Freestyle scores, reconnecting and changing runs in the same room. It reports WebSocket update rates, traffic and latency.
 - `npm run build` creates the production site in `dist/`.
 - `node tests/park.js` plays the built Snow Park with keyboard and touch controls in Chromium.
+- `node tests/resolution.js` checks the built game's 3D resolution, HUD and saved settings with keyboard and touch in HDR and basic mode. Add `--webkit` to run it in WebKit.
 - `npm run smoke` uses Playwright Chromium to play all three modes and capture desktop and phone screenshots in `.check/`. Install the browser with `npx playwright install chromium --only-shell` if needed.
 
 The original mountain panoramas, conifer atlas and material textures are AI-generated artwork. World Tour uses elevation data for the skyline and procedural winter birches at Niseko. The rider, terrain, track, powder, lighting and audio run locally.

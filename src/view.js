@@ -84,22 +84,16 @@ vec3 atmosphere(vec3 d){
 }
 
 export function createView(canvas) {
-  const engine = createEngine(canvas)
+  const engine = createEngine(canvas, { resolutionKey: 'alpenglow.resolution' })
   let current
   addEventListener('resize', () => current?.resize())
-  return async (
-    course,
-    onProgress,
-    weather = 'sunny',
-    night = false,
-    ride = 'board',
-    multiplayer = false,
-  ) => {
+  async function load(course, onProgress, weather = 'sunny', night = false, ride = 'board', multiplayer = false) {
     const view = await loadCourse(engine, course, onProgress, weather, night, ride, multiplayer)
     current = view
     view.resize()
     return view.draw
   }
+  return { load, getResolution: engine.getResolution, setResolution: engine.setResolution }
 }
 
 async function loadCourse(engine, course, onProgress, weather, night, ride, multiplayer) {
@@ -283,11 +277,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     pace = 0,
     rush = 0
   function resize() {
-    scene.resize(
-      innerWidth,
-      innerHeight,
-      Math.min(devicePixelRatio, 1.8, Math.sqrt(2350000 / (innerWidth * innerHeight))),
-    )
+    scene.resize(innerWidth, innerHeight, { maxDpr: 1.8, maxPixels: 2350000 })
   }
   function project(r) {
     if (!course.world) return r
@@ -295,7 +285,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     return { ...r, x: e, s: n, course: projected, board: r.board + bearing, heading: r.heading + bearing }
   }
   let showingGhost = false
-  function draw(r, t, delta, brake, ghost, other) {
+  function draw(r, t, delta, brake, ghost, other, playing = false) {
     if (!r.time || r.s < lastS) {
       pan = tilt = lift = rush = 0
       if (lastS > 0) scene.reset()
@@ -410,7 +400,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       scene.uniforms.lamps.value[0].set(east + dx * 0.38, r.y + 1.6, -north - dz * 0.38)
       scene.uniforms.fixtureDirection.value[0].set(dx, clamp(down, -0.92, -0.22), -dz).normalize()
     }
-    scene.render(t)
+    scene.render(t, false, playing)
     return scene.mode
   }
   return { resize, draw }

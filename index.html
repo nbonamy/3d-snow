@@ -17,6 +17,14 @@
     <div id="error" hidden>Couldn’t load the mountain. Check that WebGL 2 is enabled and reload.</div>
     <a class="back-menu" id="back-menu" href="/">← Back to game selection</a>
     <nav>
+      <div id="resolution" role="radiogroup" aria-labelledby="resolution-title">
+        <span id="resolution-title">Resolution</span>
+        <label><input type="radio" name="resolution" value="auto" checked />Auto</label>
+        <label><input type="radio" name="resolution" value="1" />100%</label>
+        <label><input type="radio" name="resolution" value="0.85" />85%</label>
+        <label><input type="radio" name="resolution" value="0.7" />70%</label>
+        <label><input type="radio" name="resolution" value="0.5" />50%</label>
+      </div>
       <button id="restart" title="Restart (R)" aria-label="Restart">
         <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
       </button>

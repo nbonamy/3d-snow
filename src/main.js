@@ -254,6 +254,9 @@ $('#go').onclick = () => ride()
 $('#pause').onclick = pause
 $('#restart').onclick = () => ride(true)
 $('#audio').onclick = mute
+$('#resolution').onchange = ({ target }) => {
+  view.setResolution(target.value === 'auto' ? 'auto' : Number(target.value))
+}
 // Track the originating key or finger. A button already held across a
 // natural takeoff must never turn its release into an accidental spin.
 function pressJump(id) {
@@ -301,6 +304,7 @@ addEventListener('keydown', (e) => {
   if (!e.repeat) soloShift = null
   if (picker.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
   const c = e.code
+  if (e.target.name === 'resolution' && (c === 'Space' || c.startsWith('Arrow'))) return
   if (c === 'Enter' && e.target instanceof HTMLButtonElement) return
   if (c === 'Space' && !active() && e.target.closest?.('button, a')) return
   if (c === 'Enter' && e.target.closest?.('a')) return
@@ -383,7 +387,7 @@ canvas.onlostpointercapture = (e) => {
   if (pointer?.id === e.pointerId) pointer = null
 }
 
-let load
+let view
 const loading = $('#load-progress')
 const picker = $('#slopes')
 const trackLink = $('#track-link')
@@ -724,12 +728,17 @@ async function loadRun(session) {
     const next = start(mode, reuse ? r.course : await courseFor(id, mode), equipment)
     if (canceled()) return
     const heat = multiplayer ? new Heat(session.host, next) : null
-    load ??= createView(canvas)
+    if (!view) {
+      view = createView(canvas)
+      const option = $('#resolution input[value="' + view.getResolution().mode + '"]')
+      if (option) option.checked = true
+      else view.setResolution('auto')
+    }
     // A canceled room can finish loading after the picker is back. Publish
     // the renderer and both riders together only once the first frame is ready.
     const render = reuse
       ? draw
-      : await load(
+      : await view.load(
           next.course,
           ({ completed, total }) => {
             if (canceled()) return
@@ -871,7 +880,7 @@ function run() {
       }
     }
     if (state !== 'paused') elapsed += delta
-    const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost, other)
+    const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost, other, active())
     if (body.dataset.mode !== mode) body.dataset.mode = mode
     requestAnimationFrame(frame)
   }
