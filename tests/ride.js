@@ -1,4 +1,5 @@
 import { driverBuild, steerToFinish } from './driving.js'
+import { mockAnalytics } from './mock-analytics.js'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import { strict as assert } from 'node:assert'
@@ -12,6 +13,7 @@ const browser = await chromium.launch({
 })
 const errors = []
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+const events = await mockAnalytics(page)
 const url = server.resolvedUrls.local[0]
 const state = () => page.getAttribute('body', 'data-state')
 const capture = async (name) => page.screenshot({ path: '.check/' + name + '.jpg', quality: 94 })
@@ -86,6 +88,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#loading progress').value > 0)
   assert.ok(await loading.evaluate((bar) => bar.value < bar.max))
   assert.equal(await state(), 'loading')
+  assert.deepEqual(await events(), ['alpenglow'])
   await capture('loading')
   releaseTexture()
   await page.waitForSelector('body[data-mode]')
@@ -100,6 +103,7 @@ try {
   const otherModes = Promise.all(
     ['race', 'freestyle'].map(async (mode) => {
       const p = await browser.newPage({ viewport: { width: 960, height: 540 } })
+      const attempts = await mockAnalytics(p)
       p.on('pageerror', (e) => errors.push(e.message))
       await p.goto(url)
       await p.click('button[data-run=' + mode + ']')
@@ -165,6 +169,7 @@ try {
       }
       await steerToFinish(p)
       await p.waitForSelector('body[data-state=finished]', { timeout: 100000 })
+      assert.deepEqual(await attempts(), ['alpenglow', { mode, multiplayer: false }, 'finish'])
       console.log(mode, await p.textContent('h1'), await p.textContent('#result'))
       if (mode === 'freestyle') {
         assert.match(await p.textContent('#result'), /360 \+ Backflip/)
@@ -317,6 +322,11 @@ try {
   assert.equal(await page.textContent('h1'), score)
   await page.waitForSelector('#arcade.celebrating[open]')
   await page.click('#done')
+  assert.deepEqual(await events(), [
+    'alpenglow',
+    ...Array(5).fill({ mode: 'freeride', multiplayer: false }),
+    'pause', 'resume', 'finish',
+  ])
   await capture('finish')
   console.log(await page.textContent('#result'))
   assert.equal(await page.evaluate(() => localStorage.getItem('alpenglow.best.ambre-freeride-board')), null)
@@ -339,6 +349,7 @@ try {
     isMobile: true,
   })
   phone.on('pageerror', (e) => errors.push(e.message))
+  await mockAnalytics(phone)
   await phone.goto(url)
   await phone.waitForSelector('#slopes[open]')
   await phone.screenshot({ path: '.check/phone.jpg' })

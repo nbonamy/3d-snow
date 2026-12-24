@@ -23,6 +23,7 @@ import {
 } from './run.js'
 import { bestFor, eventFor, isPersonalBest, recorder, resultFor, sample, trailCourse } from './arcade.js'
 import { openRecords } from './records.js'
+import { trackRuns } from './analytics.js'
 import { collectionFor, destinations, tour, courseFor } from './tour/index.js'
 import { parks, railName, railPoints } from './park.js'
 import { Heat, latePointsPerSecond, winner } from './duel.js'
@@ -34,6 +35,7 @@ import { routeMap } from './route-map.js'
 import { pisteDisplay } from './tour/piste.js'
 
 const $ = (selector) => document.querySelector(selector)
+const trackRun = trackRuns('alpenglow')
 const body = document.body,
   audio = sound(),
   keys = new Set(),
@@ -75,6 +77,7 @@ const runStat = $('#run-stat')
 $('#perfect span').textContent = 'Perfect ×' + perfectBonus
 
 function change(next) {
+  trackRun(next, r, !!match)
   state = body.dataset.state = next
   clearControls()
   if (r) $('#distance').textContent = distance(r.course.finish)

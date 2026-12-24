@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
+import { mockAnalytics } from './mock-analytics.js'
 import { collectionFor, destinations, tour } from '../src/tour/index.js'
 
 const target = process.env.SITE
@@ -14,6 +15,7 @@ const browser = await chromium.launch({
 })
 const errors = []
 const page = await browser.newPage({ viewport: { width: 1180, height: 742 } })
+await mockAnalytics(page)
 page.on('pageerror', (err) => errors.push(err.message))
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push(m.text())

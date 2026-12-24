@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from 'playwright'
 import { preview } from 'vite'
+import { mockAnalytics } from './mock-analytics.js'
 
 const server = process.env.SITE ? null : await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const url = process.env.SITE || server.resolvedUrls.local[0]
@@ -22,6 +23,7 @@ async function check(phone) {
     hasTouch: phone,
   })
   page.on('pageerror', (e) => errors.push(e.message))
+  await mockAnalytics(page)
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })

@@ -4,6 +4,7 @@ import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import { Heat, winner } from '../src/duel.js'
 import { start } from '../src/run.js'
+import { mockAnalytics } from './mock-analytics.js'
 
 // No game hooks. Steer from the input and state already visible on the
 // WebSocket, so the exact same check can run on a published game.
@@ -22,6 +23,7 @@ const browser = await chromium.launch({
 const host = await browser.newPage({ viewport: { width: 1080, height: 690 } })
 const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
 const both = (fn) => Promise.all([host, guest].map(fn))
+const runs = await both(mockAnalytics)
 const shot = (page, id) => page.screenshot({ path: outDir + '/' + id + '.jpg', quality: 94 })
 const state = (name, timeout = 20000) =>
   both((p) => p.waitForSelector('body[data-state=' + name + ']', { timeout }))
@@ -116,6 +118,7 @@ try {
   await both((p, i) => shot(p, 'lobby-' + i))
   await host.click('#start')
   await state('countdown')
+  for (const events of runs) assert.deepEqual(await events(), ['alpenglow'])
   await both((p, i) => shot(p, 'start-' + i))
   await state('riding')
   await host.waitForTimeout(1400)
@@ -335,6 +338,17 @@ try {
   assert.equal(await host.getAttribute('body', 'data-state'), 'paused')
   await host.click('#slope')
   await both((p) => p.waitForSelector('#slopes[open]'))
+  for (const events of runs) {
+    assert.deepEqual(await events(), [
+      'alpenglow',
+      { mode: 'race', multiplayer: true },
+      'finish',
+      { mode: 'freestyle', multiplayer: true },
+      'finish',
+      { mode: 'freestyle', multiplayer: true },
+      'pause', 'resume', 'pause', 'quit',
+    ])
+  }
   console.log('Change run in the same room, reconnect and shared pause passed')
   await host.click('[data-collection=originals]')
   await host.click('[data-ride=sled]')
@@ -384,6 +398,7 @@ try {
     await host.click('#cancel-load')
     await both((p) => p.waitForSelector('#slopes[open]'))
     resolve()
+    for (const events of runs) assert.deepEqual(await events(), ['alpenglow'])
     await host.waitForTimeout(2000)
     await host.click('#start')
     await host.waitForSelector('body[data-state=riding]')

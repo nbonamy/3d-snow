@@ -1,4 +1,5 @@
 import { driverBuild, steerToFinish } from './driving.js'
+import { mockAnalytics } from './mock-analytics.js'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
@@ -30,6 +31,7 @@ async function load(p) {
     const target = new URL(route.request().url())
     return target.hostname === '127.0.0.1' ? route.continue() : route.abort()
   })
+  await mockAnalytics(p)
   await p.addInitScript(() => {
     const raf = window.requestAnimationFrame.bind(window)
     const start = performance.now()
