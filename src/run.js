@@ -1,4 +1,5 @@
 import { slopes, dt, clamp, mix, approach, zone, gateRadius } from './courses.js'
+import { snowSurface } from './powder.js'
 import {
   parks,
   parkRide,
@@ -423,7 +424,7 @@ const tuckFactor = (glide) => 1 + 0.15 * glide * glide * (3 - 2 * glide)
 
 // Board yaw and travel direction are independent. Pressure bends the
 // trajectory, bounded by the lateral force the edge can support.
-function carve(r, bank, brake, frame, tucking) {
+function carve(r, surface, brake, frame, tucking) {
   const { height, ground } = r.course
   const dx = frame
     ? ground(frame.e + 0.5 * cos(frame.bearing), frame.n - 0.5 * sin(frame.bearing)) -
@@ -439,10 +440,9 @@ function carve(r, bank, brake, frame, tucking) {
   // Twist the equipment relative to the rider's velocity. Unweighting
   // releases the twist without erasing the turn we've already made.
   const powder = r.ice ? 0 : clamp(r.speed / 19)
-  const depth = r.course.depth(r.x, r.s)
   const skis = r.ride === 'skis',
     sled = r.ride === 'sled'
-  const steer = r.turn * (1 - (sled ? 0.31 : 0.56) * r.tuck) * (1 - 0.17 * depth)
+  const steer = r.turn * (1 - (sled ? 0.31 : 0.56) * r.tuck) * surface.steering
   const pivot = (sled ? 0.32 : 0.37) - 0.058 * powder + r.drift * (sled ? 0.48 : 0.6)
   const stiffness = (sled ? 13 : 17) - 3 * powder + (skis ? 9 : 8) * r.drift
   const angle = approach(r.board - r.heading, pivot * steer, stiffness, dt)
@@ -473,7 +473,7 @@ function carve(r, bank, brake, frame, tucking) {
   if (
     !brake &&
     r.stumble < 0.1 &&
-    abs(bank) < 0.18 &&
+    surface.bank < 0.18 &&
     abs(steer) > 0.66 &&
     abs(r.lean) > 0.49 &&
     Math.sign(steer) !== r.edge
@@ -483,20 +483,15 @@ function carve(r, bank, brake, frame, tucking) {
     r.edgeTime = r.time
     r.edge = Math.sign(steer)
   }
-  // Crossing a deep shoulder costs speed. Aim back into the turn early
-  // to ride out cleanly instead of letting the course boundary steer.
-  const scrub = bank ** 2 * Math.max(0, r.speed - 11) * 0.5
   const skid = r.drift * abs(r.slip) * (r.ice ? 0.13 : 0.38)
-  const plough =
-    skid + scrub + (0.128 * abs(side * r.slip)) / Math.max(r.speed, 1) + 0.39 * abs(steer) + 1.65 * abs(bank)
+  const plough = skid + surface.plough + (0.128 * abs(side * r.slip)) / Math.max(r.speed, 1) + 0.39 * abs(steer)
   // Integrate the underlying pace once, so repeated tucks can't stack.
   // Build over four seconds on snow and shed the advantage in one.
   const pace = r.speed / tuckFactor(r.glide)
   const gain = !sled && tucking && !brake && !r.finished && !r.blocked
   r.glide = clamp(r.glide + dt * (gain ? 0.25 : -1))
   const factor = tuckFactor(r.glide)
-  const resistance = typeof r.course.drag === 'function' ? r.course.drag(r.y) : r.course.drag
-  const drag = (sled ? 1 - 0.15 * r.tuck : 1) * (r.ice ? 0.0032 : resistance + 0.0016 * depth) * pace ** 2
+  const drag = (sled ? 1 - 0.15 * r.tuck : 1) * surface.drag * pace ** 2
   const stop = r.finished ? 17 : brake ? 11 : 0
   // Track thrust falls as the engine reaches top speed. Brake cuts
   // drive immediately, even before the rider lifts off the throttle.
@@ -545,10 +540,8 @@ function move(r, input) {
   if (r.air) r.boost *= Math.exp(-5 * dt)
   r.stumble *= Math.exp(-4.2 * dt)
   r.braking = approach(r.braking, brake ? 1 : 0, 9, dt)
-  const edge = (r.x - centre(r.s)) / width(r.s)
   r.ice = icy(r.x, r.s) && !r.air
-  // Crossing the groomed edge adds powder drag.
-  const bank = Math.sign(edge) * clamp((abs(edge) - 0.66) / 0.34)
+  const surface = snowSurface(r)
   // Let the sidecut run out under its own momentum. A deliberate edge
   // change still loads the opposite edge as quickly as the initial turn.
   r.turn = approach(r.turn, clamp(turn, -1, 1), 12, dt)
@@ -569,7 +562,7 @@ function move(r, input) {
   const before = r.speed
   const onSnow = !r.air
   if (onSnow) {
-    carve(r, bank, brake, frame, load)
+    carve(r, surface, brake, frame, load)
     if (jump && before > 0) {
       // Already on a rising face, the legs add to the ramp impulse.
       // Limit the combined launch speed to keep the landing in reach.
@@ -632,7 +625,7 @@ function move(r, input) {
     if (hit?.index) {
       // Hopping back onto the same deck resumes the original slide.
       // Only count distance in contact, and settle an aerial trick once.
-      if (r.air && (!r.railMeters || hasRotation(r) || r.grabTime)) landed(r, brake, bank)
+      if (r.air && (!r.railMeters || hasRotation(r) || r.grabTime)) landed(r, brake, surface.bank)
       r.rail = hit.index
       r.y = hit.top
       r.air = r.slip = r.pressure = r.yawRate = 0
@@ -700,7 +693,7 @@ function move(r, input) {
     r.y += r.vy * step
     if (r.y <= ground) {
       r.impact = clamp(r.air * 1.1) * (1 - 0.55 * r.tuck)
-      landed(r, brake, bank)
+      landed(r, brake, surface.bank)
       r.air = 0
       r.vy = (ground - height(prevX, prev)) / step
     }

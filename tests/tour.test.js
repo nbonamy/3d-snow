@@ -660,7 +660,8 @@ test('a direct cut across the open bank from Horn’s Hole to Cirque Gully prese
       assert.ok(r.s >= to && Math.abs(r.x - c.centre(r.s)) < 0.6)
       assert.ok(farthest > 25)
       assert.ok(Math.abs(travelled - Math.hypot(b.e - a.e, b.n - a.n)) < 1)
-      assert.ok(r.speed > 7 && r.collisions === 0)
+      assert.ok(r.speed * 3.6 > 65, ride + ' lost momentum across open snow at ' + to)
+      assert.equal(r.collisions, 0)
     }
   }
 })
