@@ -331,6 +331,25 @@ test('the worse axis grades a miss relative to forward or switch without changin
   }
 })
 
+test('only clean empty landings get a one-second combo grace period', () => {
+  const approach = beforeContact(takeoff())
+  for (const airtime of [0.25, 1, 1 + dt]) {
+    const r = { ...approach, air: airtime - dt, chain: 2, lastTrick: 'Grab', points: 1350 }
+    const missed = { ...r, spin: 0.25 }
+    advance(r, {})
+    assert.equal(r.air, 0)
+    assert.equal(r.chain, airtime > 1 ? 0 : 2)
+    assert.equal(r.loss?.name, airtime > 1 ? 'No trick' : undefined)
+    assert.equal(r.points, 1350)
+
+    advance(missed, {})
+    assert.equal(missed.chain, 0)
+    assert.equal(missed.loss.name, 'Awful landing')
+    assert.equal(missed.loss.multiplier, 1.5)
+    assert.equal(missed.points, 1350)
+  }
+})
+
 test('an empty jump calls out a broken multiplier only when there was a chain', () => {
   const r = takeoff()
   const fresh = { ...r }

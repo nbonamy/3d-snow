@@ -308,6 +308,8 @@ export function ridingPitch(r) {
 
 const counted = (name, count) => (count > 1 ? count + '× ' + name : name)
 const minimumGrab = 0.12
+// A tap on flat snow can last nearly 0.8 s without unlocking tricks.
+const emptyJumpGrace = 1
 function grabName(r) {
   const name = r.ride === 'sled' ? 'No-hander' : r.ride === 'skis' ? 'Mute grab' : 'Grab'
   return counted(name, r.grabCount)
@@ -402,7 +404,7 @@ function landed(r, brake, bank) {
         r.points += award.points
         r.landings++
         if (!r.bestTrick || award.points > r.bestTrick.points) r.bestTrick = award
-      } else if (r.air > 0.6) {
+      } else if (r.air > emptyJumpGrace) {
         if (r.chain) breakChain(r, 'No trick')
         else r.lastTrick = ''
       }

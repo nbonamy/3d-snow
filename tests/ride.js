@@ -490,6 +490,12 @@ try {
   assert.ok(await phone.isHidden('#run-caption'))
   await phone.screenshot({ path: '.check/switch.jpg' })
   const bankBefore = parseInt((await phone.textContent('time')).replaceAll(',', ''))
+  // A quick hop on the runout must carry the multiplier into the next trick.
+  await phone.tap('#jump')
+  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck')
+  await phone.waitForFunction(() => document.querySelector('#jump').textContent === 'Jump')
+  assert.equal(await phone.textContent('#run-stat'), 'Next ×1.25')
+  assert.ok(await phone.isHidden('#callout.lost'))
   await phone.waitForFunction(() => !document.querySelector('#spin').hidden)
   await phone.keyboard.down('x')
   await phone.keyboard.down('g')

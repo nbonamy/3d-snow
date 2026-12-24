@@ -121,7 +121,7 @@ Keep spinning in one direction for a 720, or reverse after a 360 to score two se
 | Rail or box, at least 2 m | 18 per metre, doubled while sideways |
 | Air with a trick        | 100 per second               |
 
-Each different consecutive landing raises the next multiplier by 0.25 up to 2×. Repeating the last trick pays half the base and restarts the combo. An empty jump earns nothing and a long one breaks the combo.
+Each different consecutive landing raises the next multiplier by 0.25 up to 2×. Repeating the last trick pays half the base and restarts the combo. A clean jump without a trick earns no points and only breaks the combo after more than one second in the air. A bad landing always breaks it.
 
 **Perfect landing** gives you an extra ×1.5 on top of the combo or repeat multiplier. Land a spin or flip within 10° on both axes, forward or switch. Grabs count toward the bonus when combined with a rotation.
 

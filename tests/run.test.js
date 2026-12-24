@@ -506,7 +506,7 @@ test('landing a late flip upside down earns an awful landing', () => {
   assert.equal(r.points, 0)
 })
 
-test('a long empty hop after a grab loses the multiplier without replaying the previous award', () => {
+test('a tap after a grab keeps the combo until the next empty ramp landing', () => {
   const r = start('freestyle')
   while (r.s < 100 && !r.points) advance(r, { grab: canTrick(r) && r.air < 0.7 })
   assert.equal(r.award.name, 'Grab')
@@ -514,6 +514,18 @@ test('a long empty hop after a grab loses the multiplier without replaying the p
   advance(r, { jump: true })
   assert.equal(r.move, '')
   assert.equal(r.award, null)
+  while (r.air) {
+    assert.ok(!canTrick(r))
+    advance(r, {})
+  }
+  assert.equal(r.chain, 1)
+  assert.equal(r.lastTrick, 'Grab')
+  assert.equal(r.loss, null)
+  assert.equal(r.points, banked)
+  assert.equal(r.landings, 1)
+
+  while (!r.air && r.s < 160) advance(r, {})
+  assert.ok(r.air)
   while (r.air) advance(r, {})
   assert.equal(r.award, null)
   assert.equal(r.move, 'No trick')
