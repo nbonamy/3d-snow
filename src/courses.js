@@ -203,6 +203,7 @@ for (const mode of modes) {
     width,
     icy,
     depth: packed,
+    spray: { shade: (s) => 0.26 + 0.42 * chute(s) + 0.24 * glade(s) },
     limit: park ? 26 : 31,
     drag: mode === 'freeride' ? 0.0034 : 0.0043,
     jumps: (park ? kickers : lips).map((s) => ({ s, x: centre(s), radius: park ? 9 : 13 })),
@@ -701,6 +702,7 @@ const bell = {
   id: 'bell',
   name: 'Bellfall',
   terrain: 'Village at dusk',
+  spray: { shade: () => 0.96, twilight: true },
   ...survey([
     [0, 0, 14],
     [61, 7, 12],
@@ -916,6 +918,7 @@ function buildCourse(slope, mode) {
     hazards,
     park,
     depth: slope.depth ?? packed,
+    spray: slope.spray,
     icy: slope.icy ?? dry,
     launch: race ? 14 : slope.launch,
     limit: park ? 26 : slope.limit,
