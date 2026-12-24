@@ -403,5 +403,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     scene.render(t, false, playing)
     return scene.mode
   }
+  // Use the same grooming boundary for the local rider's sound, cut and spray.
+  draw.piste = piste
   return { resize, draw }
 }
