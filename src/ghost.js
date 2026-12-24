@@ -1,6 +1,6 @@
+import { railTop, railAt, slideYaw } from '@nbonamy/3d-engine-snow/rails.js'
 import { sample, trailCourse } from './arcade.js'
 import { clamp } from './run.js'
-import { railTop, railAt, slideYaw } from './park.js'
 
 const { sin, cos, atan2, hypot, abs, PI } = Math
 const angle = (n) => atan2(sin(n), cos(n))

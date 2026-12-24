@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { follow } from './driving.js'
 import { canyonWall } from '../src/canyon.js'
-import { start, advance, coast, clamp, canPop, score, slopes, gateRadius } from '../src/run.js'
+import { start, advance, coast, dt, clamp, canPop, score, slopes, gateRadius } from '../src/run.js'
 
 // Reference lines for the splits. Each pair is a landmark and how many
 // metres left or right to aim on approach. Only steering inputs move the rider.
@@ -235,6 +236,49 @@ test('the canyon walls join at each seam and stay outside the playable snow', ()
       assert.ok(first.length && last.length)
       if (previous) assert.deepEqual(first, previous)
       previous = last
+    }
+  }
+})
+
+for (const ride of ['skis', 'sled']) {
+  test(ride + ' has enough room to finish and stop on every original slope', () => {
+    for (const id of Object.keys(slopes))
+      for (const mode of ['race', 'freeride', 'freestyle']) {
+        const r = start(mode, id, ride)
+        assert.equal(r.ride, ride)
+        while (!r.finished && r.time < 200) advance(r, { tuck: true, turn: follow(r) })
+        assert.ok(r.finished, id + ' ' + mode)
+        for (let i = 0; i < 720; i++) coast(r)
+        assert.equal(r.speed, 0)
+        assert.equal(r.air, 0)
+      }
+  })
+}
+
+test('original terrain lets every ride leave the trail and bank back onto it', () => {
+  for (const id of Object.keys(slopes)) {
+    for (const ride of ['board', 'skis', 'sled']) {
+      for (const side of [-1, 1]) {
+        const r = start('freeride', id, ride)
+        const c = r.course
+        const s = 85
+        const reach = c.width(s, side)
+        assert.ok(reach >= c.width(s) + 3, id)
+        Object.assign(r, {
+          s,
+          x: c.centre(s) + side * (c.width(s) + 1.5),
+          heading: -side * 0.68,
+          board: -side * 0.68,
+          speed: 15,
+          air: 0,
+        })
+        r.y = c.height(r.x, r.s)
+        r.vy =
+          (c.height(r.x + Math.sin(r.heading) * 0.1, r.s + Math.cos(r.heading) * 0.1) - r.y) * r.speed * 10
+        for (let i = 0; i < 0.5 / dt; i++) advance(r, {})
+        assert.equal(r.blocked, 0, id)
+        assert.ok(side * (r.x - c.centre(r.s)) < c.width(r.s), id + ' failed to rejoin')
+      }
     }
   }
 })

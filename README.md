@@ -62,7 +62,7 @@ Beat your saved best and the finish screen lets you enter or replace your three 
 
 ## Play locally
 
-Use Node.js 22.12 or newer.
+Use Node.js 22.12 or newer, npm and Git.
 
 ```sh
 npm ci
@@ -71,7 +71,7 @@ npm run dev
 
 Open [the local preview](http://127.0.0.1:5193/) and choose **Drop in**.
 
-`npm ci` installs the pinned [3D engine](https://github.com/nbonamy/3d) with skeletal animation for skiers and snowboarders. To test local engine edits, install dependencies in the sibling `../3d` checkout and run `npm run engine:local` here before starting Vite. Run `npm ci` again to restore the pinned version.
+`npm ci` installs the pinned [3D engine](https://github.com/nbonamy/3d) and [snow engine](https://github.com/nbonamy/3d-engine-snow) from GitHub. To test local engine edits, install dependencies in `../3d` and `../3d-engine-snow`, then run `npm run engine:local` here. Run `npm ci` to restore the pins. Restart Vite after switching.
 
 | Action                | Keyboard                                    | Touch                     |
 | --------------------- | ------------------------------------------- | ------------------------- |
@@ -125,12 +125,12 @@ Each different consecutive landing raises the next multiplier by 0.25 up to 2×.
 
 ## Check the game
 
-- `npm test` exercises physics, rider animation, course lines, tricks, scoring and the finish.
+- `npm test` checks Alpenglow’s courses, park layouts, race penalties, finishes, records, replays and multiplayer rules.
 - `npm run arcade:test` checks saving, retry, offline play, ghost replay and game selection in Chromium. It writes test runs to the local [arcade server](../3d-games-server/INTEGRATION.md) at `127.0.0.1:8787`. Start that server before testing records.
 - `npm run multiplayer:test` runs two independent Chromium players through the local game server at `127.0.0.1:8787`. It checks race times, Freestyle scores, reconnecting and changing runs in the same room. It reports WebSocket update rates, traffic and latency.
 - `npm run build` creates the production site in `dist/`.
 - `node tests/park.js` plays the built Snow Park with keyboard and touch controls in Chromium.
-- `node tests/audio.js` checks left and right turns on skis and snowboard, mute and pause in the built game. Add `--webkit` to run it in WebKit.
+- `node tests/audio.js` checks the mute key, sound button, pause and resume in the built game. Add `--webkit` to run it in WebKit.
 - `node tests/resolution.js` checks the built game's 3D resolution, HUD and saved settings with keyboard and touch in HDR and basic mode. Add `--webkit` to run it in WebKit.
 - `npm run smoke` uses Playwright Chromium to play all three modes and capture desktop and phone screenshots in `.check/`. Install the browser with `npx playwright install chromium --only-shell` if needed.
 

@@ -1,4 +1,4 @@
-import { relief } from './terrain.js'
+import { relief } from '@nbonamy/3d-engine-snow/terrain.js'
 import { outcrops } from './rocks.js'
 import { forest } from './forest.js'
 import { village } from './village.js'

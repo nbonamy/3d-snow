@@ -1,5 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three'
-import { railX, railTop } from './park.js'
+import { railX, railTop } from '@nbonamy/3d-engine-snow/rails.js'
 
 const { sin, PI, abs } = Math
 const ink = [0.015, 0.031, 0.069, 8]

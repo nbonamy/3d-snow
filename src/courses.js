@@ -1,16 +1,10 @@
+import { clamp, mix, zone } from '@nbonamy/3d-engine-snow/math.js'
+export { clamp, mix, zone, dt } from '@nbonamy/3d-engine-snow/math.js'
+
 // Metres, seconds. Distance s increases down the mountain along world -Z.
-export const finish = 1020,
-  dt = 1 / 120
-export const clamp = (n, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
-export const mix = (a, b, t) => a + (b - a) * t
-export const approach = (a, b, rate, seconds) => mix(a, b, 1 - Math.exp(-rate * seconds))
+export const finish = 1020
 const { sin, cos, abs } = Math
 export const centre = (s) => 7 * sin(s * 0.022) + 4 * sin(s * 0.043) - 3 * sin(s * 0.013)
-// Smooth transitions keep the bank normals continuous as the run opens up.
-export function zone(s, from, to, ramp) {
-  const t = clamp(Math.min(s - from, to - s) / ramp)
-  return t * t * (3 - 2 * t)
-}
 export const chute = (s) => zone(s, 115, 352, 72)
 export const glacier = (s) => zone(s, 503, 698, 55)
 export const glade = (s) => zone(s, 307, 548, 49) + zone(s, 711, 1030, 60)

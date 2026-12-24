@@ -1,5 +1,5 @@
-import { clamp } from './courses.js'
-import { railX } from './park.js'
+import { clamp } from '@nbonamy/3d-engine-snow/math.js'
+import { railX } from '@nbonamy/3d-engine-snow/rails.js'
 
 const { min, max, cos, sin, atan2 } = Math
 const width = 200

@@ -58,6 +58,7 @@ try {
     await route.continue()
   })
   await page.goto(url, { waitUntil: 'domcontentloaded' })
+  assert.match(await page.getAttribute('meta[name="snow-engine"]', 'content'), /^[0-9a-f]{16}$/)
   await page.waitForSelector('#slopes[open]')
   assert.equal(await state(), 'welcome')
   assert.deepEqual(await page.locator('.choices h3').allTextContents(), ['01 Ride', '02 Terrain', '03 Mode'])

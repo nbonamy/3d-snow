@@ -2,65 +2,26 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { createModelBuilder } from '@nbonamy/3d'
+import { grooming } from '@nbonamy/3d-engine-snow/grooming.js'
+import { gateRadius } from '../src/courses.js'
 import { buildTour, decode } from '../src/tour/course.js'
 import { tour } from '../src/tour/index.js'
-import { grooming } from '../src/tour/grooming.js'
-import { relief } from '../src/tour/terrain.js'
-import { powder, stripVertices, track } from '../src/spray.js'
-import { start } from '../src/run.js'
 
-function mountain(id) {
+function mountain(id, mode = 'freeride') {
   const raw = readFileSync(new URL('../src/tour/data/' + id + '.bin', import.meta.url))
-  return buildTour(decode(gunzipSync(raw)), 'freeride', tour[id])
+  return buildTour(decode(gunzipSync(raw)), mode, tour[id])
 }
-
-test('both sides of a fork keep their own grooves and their shared powder edges', () => {
-  const lane = (shift) => ({
-    terrain: { sample: () => -1, stations: Array(101) },
-    settings: {},
-    finish: 1000,
-    world: (x, s) => ({ e: x, n: s, axis: 0 }),
-    width: () => 6,
-    centre: (s) => shift * Math.max(0, Math.min(1, (s - 100) / 40, (250 - s) / 40)),
-  })
-  const c = lane(0)
-  const loop = lane(15)
-  c.fork = { loop, split: 100, merge: 250 }
-  const piste = grooming(c, 'sunny')
-  assert.ok(piste.contains(0, 160, c))
-  assert.ok(piste.contains(15, 160, loop))
-  assert.ok(piste.contains(9.5, 160, loop))
-  assert.ok(!piste.contains(7, 160, c))
-  assert.ok(!piste.contains(22, 160, loop))
-})
 
 test('the two Caron runs share groomed snow through the split and the merge', () => {
   const c = mountain('caron')
   const { split, merge, loop } = c.fork
   const piste = grooming(c, 'sunny')
-  const uv = {
-    setXY(_, u, v) {
-      this.u = u
-      this.v = v
-    },
-  }
   let overlap = false
   for (const route of [c, loop]) {
     const join = merge + route.finish - c.finish
-    let previousU, previousV
     for (let s = split - 16; s <= join + 100; s += 0.5) {
       const x = route.centre(s)
       assert.ok(piste.contains(x, s, route), 'missing corduroy on ' + route.finish + ' at ' + s)
-      const { e, n } = route.world(x, s)
-      piste.map(e, n, c.terrain.sample(e, n, true), uv, 0)
-      // The groomer can drift sideways along the join, never step across it.
-      if (previousU != null) {
-        assert.ok(Math.abs(uv.u - previousU) * 15.36 < 0.4, 'crossed grooves at ' + s)
-        assert.ok(Math.abs(uv.v - previousV) * 38.4 < 1, 'stretched grooves at ' + s)
-      }
-      previousU = uv.u
-      previousV = uv.v
       if (s > split && s < split + 80 && piste.contains(x + route.width(s) + 2, s, route)) overlap = true
     }
   }
@@ -75,129 +36,25 @@ test('Homeward Bound keeps powder on the ridge and in the bowl, with corduroy on
   }
 })
 
-test('groomer passes follow the piste through bends, leaving the shoulders in powder', () => {
-  const uv = {
-    setXY(_, u) {
-      this.u = u
-    },
-  }
-  const courses = Object.keys(tour).map(mountain)
-  courses.push(courses.find((c) => c.fork).fork.loop)
-  for (const c of courses) {
-    const id = c.id
-    // Measure each shoulder in isolation, including where two pistes overlap.
-    const piste = grooming({ ...c, fork: null }, 'sunny')
-    for (let s = 0; s < c.finish; s += 27) {
-      const read = (offset) => {
-        const { e, n } = c.world(c.centre(s) + offset, s)
-        const groomed = piste.map(e, n, c.terrain.sample(e, n, true), uv, 0)
-        assert.equal(piste.contains(c.centre(s) + offset, s), groomed)
-        return groomed
-      }
-      const { unmarked, groomedRuns } = c.settings
-      if (
-        (unmarked && s >= unmarked[0] && s < unmarked[1]) ||
-        (groomedRuns && !groomedRuns.some(([a, b]) => s >= a && s < b))
-      ) {
-        assert.ok(!read(0))
-        continue
-      }
-      assert.ok(read(0), id + ' missing corduroy at ' + s)
-      const centre = uv.u
-      assert.ok(read(1))
-      assert.ok(Math.abs((uv.u - centre) * 15.36 - 1) < 0.06, id + ' ribs stretched at ' + s)
-      for (const side of [-1, 1]) {
-        assert.ok(read(side * 0.78 * c.width(s)), id + ' missing pass at ' + s)
-        assert.ok(!read(side * (c.width(s) + 2)), id + ' groomed shoulder at ' + s)
+test('World Tour gates span the intended surface from pole to pole on both Caron lines and every other descent', () => {
+  for (const id of Object.keys(tour)) {
+    const course = mountain(id, 'race')
+    const snow = grooming(course, 'sunny')
+    for (const route of course.fork ? [course, course.fork.loop] : [course]) {
+      // The other trail can cover a shoulder at the Caron junctions.
+      const single = course.fork ? grooming({ ...route, fork: null }, 'sunny') : snow
+      for (const { x, s } of route.gates) {
+        const label = id + ' gate at ' + s + ' m'
+        // Homeward Bound deliberately sets most gates in powder.
+        const prepared = route.settings.groomedRuns?.some(([a, b]) => s >= a && s < b) ?? true
+        for (const offset of [-gateRadius, 0, gateRadius]) {
+          assert.equal(snow.contains(x + offset, s, route), prepared, label)
+        }
+        for (const side of [-1, 1]) {
+          const shoulder = route.centre(s) + side * (route.width(s) + 2)
+          assert.ok(!single.contains(shoulder, s), label + ' has a groomed shoulder')
+        }
       }
     }
   }
-})
-
-test('the moving terrain keeps the same grooves in place and snowfall covers them', () => {
-  const c = mountain('caron')
-  const sunny = grooming(c, 'sunny')
-  const fog = grooming(c, 'fog')
-  assert.ok(fog.surface.relief > 0 && fog.surface.relief < sunny.surface.relief)
-  assert.equal(grooming(c, 'snow'), null)
-  assert.equal(grooming(start('freeride').course, 'sunny'), null)
-  function build(piste) {
-    const b = createModelBuilder(64)
-    track(b)
-    track(b, 1)
-    const setup = relief(b, c, 2, piste)
-    const model = b.finish()
-    const move = setup(model)
-    const { position, uv, pigment } = model.geometry.attributes
-    const first = 2 * stripVertices
-    return (e) => {
-      move(e, 0)
-      const index = first + 64 * 129 + 64 - 2 * e
-      assert.equal(position.getX(index), 0)
-      assert.ok(position.getZ(index) === 0)
-      assert.equal(pigment.getW(first - 1), 25)
-      return [pigment.getW(index), uv.getX(index), uv.getY(index)]
-    }
-  }
-  const move = build(sunny)
-  const origin = move(0)
-  assert.equal(origin[0], sunny.surface.id)
-  assert.deepEqual(move(12), origin)
-  assert.deepEqual(build(fog)(0), origin)
-  assert.equal(build(null)(0)[0], 23)
-})
-
-test('corduroy takes a fine, shallow cut per edge and leaves deep powder marks past the piste', () => {
-  const c = mountain('caron')
-  const piste = grooming(c, 'sunny')
-  const rider = { ...start('freeride', c), time: 1, heading: 0, board: 0 }
-  const b = createModelBuilder(64)
-  const trace = track(b, 0, piste)
-  const scene = { model: b.finish() }
-  const { position, pigment } = scene.model.geometry.attributes
-  const row = (n = 0) => {
-    const points = []
-    for (let i = stripVertices - (n + 1) * 14; i < stripVertices - n * 14; i++) {
-      const e = position.getX(i)
-      const north = -position.getZ(i)
-      const rise = position.getY(i) - c.ground(e, north)
-      if (rise > 0) points.push({ e, north, rise, id: pigment.getW(i) })
-    }
-    return points
-  }
-  const span = (p) => Math.hypot(p[0].e - p.at(-1).e, p[0].north - p.at(-1).north)
-  for (const [ride, width] of [
-    ['board', 0.16],
-    ['skis', 0.075],
-    ['sled', 0.44],
-  ]) {
-    const s = rider.s + 1
-    const x = c.centre(s)
-    trace(scene, Object.assign(rider, { ride, x, s }), 0.21)
-    const cut = row()
-    assert.ok(cut.length >= 8)
-    assert.ok(
-      cut.every((p) => p.rise < 0.018 && p.id !== 25),
-      ride + ' left a powder berm',
-    )
-    if (ride === 'skis') {
-      assert.ok(span(cut) > 0.42 && span(cut) < 0.5)
-      assert.ok(span(cut.slice(0, cut.length / 2)) < width)
-    } else assert.ok(span(cut) < width)
-    trace(scene, { ...rider, x: x + c.width(s) + 3, s: s + 0.4 })
-    assert.deepEqual(row(1), cut)
-    assert.ok(row().every((p) => p.id === 25))
-    assert.ok(span(row()) > span(cut))
-  }
-})
-
-test('a loaded edge still sprays on corduroy, with less loose snow than on a snowy piste', () => {
-  const c = mountain('caron')
-  const r = { ...start('freeride', c), time: 0.05, s: 7, x: c.centre(7), pressure: 1, lean: 1 }
-  const spray = (weather) =>
-    powder(() => 0.4, weather, false, 1, grooming(c, weather))(null, r, 1, 0.05, false)
-  const flakes = spray('sunny')
-  const full = spray('snow')
-  assert.ok(flakes.length > 0 && flakes.length < full.length * 0.75)
-  assert.ok(flakes[0].vy < full[0].vy)
 })

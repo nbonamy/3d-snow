@@ -9,12 +9,13 @@
     "smoke": "node tests/ride.js",
     "arcade:test": "node tests/records.js",
     "multiplayer:test": "node tests/multiplayer.js",
-    "engine:local": "npm install --no-save @nbonamy/3d@file:../3d"
+    "engine:local": "npm install --no-save --no-install-links @nbonamy/3d@file:../3d @nbonamy/3d-engine-snow@file:../3d-engine-snow"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource/barlow-condensed": "^5.3.1",
     "@nbonamy/3d": "git+https://github.com/nbonamy/3d.git#9261aec44d8194b4f29482dd68aae277bccafb4b",
+    "@nbonamy/3d-engine-snow": "git+https://github.com/nbonamy/3d-engine-snow.git#9800276ae060c4c30f426cb1f43e77063f6e9afd",
     "three": "0.187.0"
   },
   "devDependencies": {
