@@ -1,5 +1,6 @@
 import './style.css'
 import { sound } from '@nbonamy/3d-engine-snow/audio.js'
+import { rideControls } from '@nbonamy/3d-engine-snow/controls.js'
 import { railName, railPoints } from '@nbonamy/3d-engine-snow/rails.js'
 import { createView } from './view.js'
 import {
@@ -13,7 +14,6 @@ import {
   coast,
   dt,
   clamp,
-  canPop,
   canTrick,
   airLabel,
   hasRotation,
@@ -37,24 +37,15 @@ import { pisteDisplay } from './tour/piste.js'
 
 const $ = (selector) => document.querySelector(selector)
 const trackRun = trackRuns('alpenglow')
-const body = document.body,
-  audio = sound(),
-  keys = new Set(),
-  grabShifts = new Set()
+const body = document.body
+const audio = sound()
 let r = start('freeride'),
   capture = recorder(),
   match,
   finish,
   draw,
   pairView = false,
-  grab = false,
   state = 'welcome',
-  pointer,
-  preload,
-  spinFinger,
-  soloShift,
-  switchStance = false,
-  jump = false,
   accumulator = 0,
   elapsed = 0,
   last = 0
@@ -67,6 +58,7 @@ const clock = (t, digits = 2) => {
 }
 const points = (n) => n.toLocaleString('en-US') + ' pts'
 const active = () => state === 'riding'
+const controls = rideControls({ rider: () => r, active })
 const formatBest = (best, mode) => (mode === 'freestyle' ? points(best.value) : clock(best.value / 1000))
 const scoreboard = $('#duel-scores')
 const callout = $('#callout')
@@ -80,7 +72,7 @@ $('#perfect span').textContent = 'Perfect ×' + perfectBonus
 function change(next) {
   trackRun(next, r, !!match)
   state = body.dataset.state = next
-  clearControls()
+  controls.clear()
   if (r) $('#distance').textContent = distance(r.course.finish)
   if (!active()) audio.silence()
   if (match && next === 'finished') $('#result').replaceChildren(scoreboard)
@@ -111,17 +103,6 @@ function change(next) {
   } else $('h1').textContent = state === 'paused' ? 'Paused' : 'Alpenglow'
   $('#go span').textContent = state === 'finished' ? 'Ride again' : state === 'paused' ? 'Resume' : 'Drop in'
 }
-function clearControls() {
-  keys.clear()
-  grabShifts.clear()
-  pointer = null
-  preload = null
-  spinFinger = null
-  soloShift = null
-  switchStance = false
-  jump = false
-  grab = false
-}
 function pause() {
   if (match) match.pause()
   else change('paused')
@@ -148,6 +129,7 @@ function mute() {
 function updateStats() {
   drawRoute(r)
   showPiste(r)
+  const { tucking, ready, spinHeld, grabHeld } = controls.status()
   const clear = canTrick(r)
   const grinding = !!r.rail
   if (r.course.rails?.length) {
@@ -160,17 +142,16 @@ function updateStats() {
     const button = $('#grab')
     const label = slide ? 'Slide' : 'Grab'
     if (button.textContent !== label) button.textContent = label
-    button.disabled = !slide && !clear && !r.grabbing && !grab
+    button.disabled = !slide && !clear && !r.grabbing && !grabHeld
   } else $('#grab').disabled = !clear && !r.grabbing
-  const ready = preload && r.time >= preload.readyAt && canPop(r)
   const gasOff = coasting(r)
   const tuckLabel = gasOff ? 'Coast' : r.ride === 'sled' ? 'Power' : 'Tuck'
-  spinButton.hidden = !clear && spinFinger == null
+  spinButton.hidden = !clear && !spinHeld
   const stance = gasOff ? 'Reverse · Gas off' : r.backwards ? 'Switch' : ''
   const exit = r.blocked && !r.speed ? (r.blocked > 0 ? '← Steer left' : 'Steer right →') : ''
   const rotating = r.air && (r.spinInput || r.flipInput || hasRotation(r))
   $('#stance').textContent = exit || (clear && !rotating && !touch.matches ? '← → Spin · ↑ ↓ Flip' : stance)
-  if (preload) jumpButton.textContent = ready ? 'Release' : tuckLabel
+  if (tucking) jumpButton.textContent = ready ? 'Release' : tuckLabel
   else if (r.air) jumpButton.textContent = tuckLabel
   else jumpButton.textContent = gasOff ? 'Hop' : r.ride === 'sled' ? 'Gas' : 'Jump'
   const move = $('#move')
@@ -261,51 +242,22 @@ $('#audio').onclick = mute
 $('#resolution').onchange = ({ target }) => {
   view.setResolution(target.value === 'auto' ? 'auto' : Number(target.value))
 }
-// Track the originating key or finger. A button already held across a
-// natural takeoff must never turn its release into an accidental spin.
-function pressJump(id) {
-  if (!active() || preload != null) return
-  preload = { id, startedAt: r.time, readyAt: r.time + (r.air ? 0.25 : 0) }
-}
-function releaseJump(id) {
-  if (preload?.id !== id) return
-  const tap = r.time - preload.startedAt <= 0.22
-  if (active() && !r.air && r.time >= preload.readyAt) jump = tap || canPop(r)
-  preload = null
-}
 const touch = matchMedia('(pointer: coarse)')
+const canvas = $('canvas')
 const spinButton = $('#spin')
-spinButton.onpointerdown = (e) => {
-  if (!active() || spinFinger != null) return
-  spinButton.setPointerCapture(e.pointerId)
-  spinFinger = e.pointerId
-}
-spinButton.onlostpointercapture = (e) => {
-  if (spinFinger === e.pointerId) spinFinger = null
-}
 const jumpButton = $('#jump')
-jumpButton.onpointerdown = (e) => {
-  jumpButton.setPointerCapture(e.pointerId)
-  pressJump(e.pointerId)
-}
-jumpButton.onpointerup = (e) => releaseJump(e.pointerId)
-jumpButton.onlostpointercapture = (e) => {
-  if (preload?.id === e.pointerId) preload = null
-}
-$('#grab').onpointerdown = (e) => {
-  grab = true
-  e.currentTarget.setPointerCapture(e.pointerId)
-}
-$('#grab').onlostpointercapture = () => {
-  grab = false
-}
-const held = (...codes) => codes.some((c) => keys.has(c))
-// Decide on release so pressing Shift before a direction still starts a drift.
-addEventListener('pointerdown', () => {
-  soloShift = null
+controls.bindTouch({
+  canvas,
+  jump: jumpButton,
+  grab: $('#grab'),
+  spin: spinButton,
+  start: () => {
+    if (state !== 'loading' && !match) ride()
+  },
 })
+addEventListener('pointerdown', () => controls.cancelSwitch())
 addEventListener('keydown', (e) => {
-  if (!e.repeat) soloShift = null
+  if (!e.repeat) controls.cancelSwitch()
   if (picker.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
   const c = e.code
   if (e.target.name === 'resolution' && (c === 'Space' || c.startsWith('Arrow'))) return
@@ -314,13 +266,7 @@ addEventListener('keydown', (e) => {
   if (c === 'Enter' && e.target.closest?.('a')) return
   if (c === 'Space' || c.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
-  if (active()) {
-    if (c === 'ShiftLeft' || c === 'ShiftRight') {
-      if (r.air || r.rail) grabShifts.add(c)
-      else if (!keys.size && !pointer && !preload) soloShift = c
-    }
-    keys.add(c)
-  }
+  if (active()) controls.keyDown(c)
   if (c === 'KeyM') return mute()
   if (c === 'KeyH') return body.classList.toggle('cinematic')
   if (c === 'KeyR') return ride(true)
@@ -334,62 +280,22 @@ addEventListener('keydown', (e) => {
     if (c === 'Enter') ride()
     return
   }
-  // Read held directions at each physics tick, across takeoff and landing.
-  const forward = c === 'KeyW' || c === 'ArrowUp'
   if (
     !active() &&
     ['Enter', 'Space', 'ArrowUp', 'KeyW', 'ArrowRight', 'ArrowLeft', 'KeyA', 'KeyD'].includes(c)
   ) {
     ride()
-    keys.add(c)
-  } else if (active() && (c === 'Space' || (forward && !r.air))) pressJump(c)
-})
-addEventListener('keyup', (e) => {
-  if (e.code === soloShift) {
-    // Two taps between frames cancel each other.
-    if (active() && !r.air) switchStance = !switchStance
-    soloShift = null
+    controls.keyDown(c, { resume: true })
   }
-  keys.delete(e.code)
-  grabShifts.delete(e.code)
-  releaseJump(e.code)
 })
+addEventListener('keyup', (e) => controls.keyUp(e.code))
 addEventListener('blur', () => {
-  if (match) clearControls()
+  if (match) controls.clear()
   else if (active()) change('paused')
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && (active() || state === 'countdown')) pause()
 })
-const canvas = $('canvas')
-canvas.onpointerdown = (e) => {
-  if (state === 'loading' || pointer || (match && !active())) return
-  if (!active()) ride()
-  if (!active()) return
-  canvas.setPointerCapture(e.pointerId)
-  pointer = {
-    id: e.pointerId,
-    x: e.clientX,
-    y: e.clientY,
-    spin: 0,
-    flip: 0,
-    turn: 0,
-    brake: false,
-  }
-}
-canvas.onpointermove = (e) => {
-  if (pointer?.id !== e.pointerId) return
-  const dx = e.clientX - pointer.x
-  const dy = e.clientY - pointer.y
-  pointer.turn = clamp(dx / Math.min(96, innerWidth * 0.19), -1, 1)
-  pointer.brake = dy > 55
-  // Return to the touch origin or lift the finger to stop rotating.
-  pointer.spin = Math.abs(dx) >= 28 ? Math.sign(dx) : 0
-  pointer.flip = Math.abs(dy) >= 32 ? -Math.sign(dy) : 0
-}
-canvas.onlostpointercapture = (e) => {
-  if (pointer?.id === e.pointerId) pointer = null
-}
 
 let view
 const loading = $('#load-progress')
@@ -820,37 +726,12 @@ async function loadRun(session) {
     $('#error').hidden = false
   }
 }
-function readControls() {
-  const back = held('ArrowDown', 'KeyS')
-  const heldSpin = Number(held('ArrowRight', 'KeyD')) - Number(held('ArrowLeft', 'KeyA'))
-  const heldFlip = Number(held('ArrowUp', 'KeyW')) - Number(back)
-  return {
-    turn: pointer?.turn ?? heldSpin,
-    spin: heldSpin || pointer?.spin || Number(held('KeyX') || spinFinger != null),
-    flip: heldFlip || pointer?.flip || 0,
-    brake: (back || !!pointer?.brake) && !r.air,
-    jump,
-    switchStance,
-    tuck: preload != null,
-    drift: held('ShiftLeft', 'ShiftRight'),
-    grab: grab || held('KeyG') || grabShifts.size > 0,
-  }
-}
-function afterTick() {
-  // Keep the hold through natural air. Give the rider a moment to
-  // stand up on landing without springing straight back off the snow.
-  if (preload && r.air) preload.readyAt = r.time + 0.25
-  if (r.air || r.rail) soloShift = null
-  else if (grabShifts.size) grabShifts.clear()
-  switchStance = false
-  jump = false
-}
 function run() {
   function frame(now) {
     if (picker.open || state === 'loading' || !draw) return requestAnimationFrame(frame)
     const delta = clamp((now - last) / 1000, 0, 0.1)
     last = now
-    const brake = held('ArrowDown', 'KeyS') || !!pointer?.brake
+    const brake = controls.braking()
     const before = r.hits
     let other
     if (match) {
@@ -858,7 +739,7 @@ function run() {
         const countdown = match.countdown
         if (!countdown && state === 'countdown') change(r.finished ? 'finished' : 'riding')
         $('#countdown').textContent = countdown || (match.room.now() - match.at < 590 ? 'Go!' : '')
-        match.frame(readControls, afterTick)
+        match.frame(controls.read, controls.afterTick)
       }
       other = match.heat.opponent()
       if (active()) updateScores(match.heat)
@@ -866,9 +747,9 @@ function run() {
     } else if (active()) {
       accumulator += delta
       while (accumulator >= dt) {
-        advance(r, readControls())
+        advance(r, controls.read())
         capture(r)
-        afterTick()
+        controls.afterTick()
         accumulator -= dt
       }
     }

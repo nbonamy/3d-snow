@@ -208,9 +208,10 @@ try {
   await guest.keyboard.press('ShiftRight')
   await guest.waitForFunction(() => document.querySelector('#stance').textContent === 'Switch')
   assert.equal(await guest.textContent('#my-score'), '0')
-  await guest.keyboard.down('g')
+  // The host must score a guest's held Shift across the first takeoff.
+  await guest.keyboard.down('ShiftLeft')
   await guest.waitForFunction(() => /grab/i.test(document.querySelector('#move').textContent))
-  await guest.keyboard.up('g')
+  await guest.keyboard.up('ShiftLeft')
   await guest.waitForSelector('#duel-gap[data-lead=Ahead]')
   const banked = Number(await guest.textContent('#my-score'))
   assert.ok(banked > 0)

@@ -123,15 +123,13 @@ try {
         await p.waitForFunction(() => !document.querySelector('#spin').hidden)
         await p.keyboard.down('ArrowLeft')
         await p.keyboard.down('ArrowDown')
-        // Shift from the run-in must not add an unsolicited grab.
-        await p.waitForTimeout(180)
-        assert.doesNotMatch(await p.textContent('#move'), /Grab/)
-        await p.keyboard.up('ShiftLeft')
-        await p.keyboard.down('ShiftRight')
-        await p.waitForFunction(() => document.querySelector('#move').textContent.includes('Grab'))
+        // A single Shift hold from the run-in should grab on the first jump.
+        await p.waitForFunction(() => document.querySelector('#move').textContent.includes('Grab'), null, {
+          timeout: 900,
+        })
         assert.equal(await p.textContent('time'), '0 pts')
         await p.screenshot({ path: '.check/grab.jpg' })
-        await p.keyboard.up('ShiftRight')
+        await p.keyboard.up('ShiftLeft')
         await p.waitForFunction(() => Number.parseInt(document.querySelector('#move').textContent) >= 337)
         await p.keyboard.up('ArrowLeft')
         await p.waitForFunction(

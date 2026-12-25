@@ -42,7 +42,7 @@ Ride solo or head to head in Freestyle on a snowboard or skis.
 - **Slopestyle** (1,350 m) has 19 rails and boxes and 16 jumps. The first box is 86 m from the start. Pick a line on the corner map. Orange bars mark boxes, turquoise bars mark rails and blue chevrons mark jumps.
 - **Big Air** (280 m) gives you 144 m to line up the stadium jump. Hold a tuck on the approach and release just before the blue lip. Press **R** or tap restart for another attempt.
 
-Ride straight onto a deck for a 50-50. Hold **G** or **Slide** to turn sideways. Skis turn sideways automatically on a narrow rail. Steer to lean, then tap **Space** or **Jump** to pop off in that direction. Hold a turn too long and you'll slide off early. Land on the snow to bank the trick.
+Ride straight onto a deck for a 50-50. Hold **G**, **Shift** or **Slide** to turn sideways. Skis turn sideways automatically on a narrow rail. Steer to lean, then tap **Space** or **Jump** to pop off in that direction. Hold a turn too long and you'll slide off early. Land on the snow to bank the trick.
 
 ## Multiplayer
 
@@ -88,7 +88,7 @@ On World Tour descents, the bottom center of the screen shows your current piste
 
 The corner map shows the next 120 metres. The orange arrow stays on the line and points in your direction of travel, even in switch. At a fork, the brighter line shows which route you're lined up for. In multiplayer, Cime is closed and both riders take Raccourci.
 
-Tap **Shift** alone on the snow to pivot into switch. Tap it again to face forward. Hold **Shift** while steering to drift through a tight turn. The tail slides out and scrubs speed. Release Shift to settle back into a carve. In Freestyle, press Shift after takeoff for a grab.
+Tap **Shift** alone on the snow to pivot into switch. Tap it again to face forward. Hold **Shift** while steering to drift through a tight turn. The tail slides out and scrubs speed. Release Shift to settle back into a carve. In Freestyle, hold Shift through takeoff to grab as soon as you’re high enough.
 
 In Freestyle, follow the blue markings to line up with a ramp.
 
@@ -98,7 +98,7 @@ Hold a direction through takeoff to start rotating once you clear 1.75 m of snow
 
 Watch for **Release** and let go before touchdown. You can land up to 45° short or long on a half turn, a full turn or a flip. Land a **180°** or **540°** to ride backwards. Steering stays relative to the camera. Another half turn brings you back to forward riding. A backwards snowmobile coasts downhill with the throttle disengaged until you face forward again.
 
-Hold Space or **Tuck** in the air to cushion the landing. Release grabs before touchdown. Landing sideways or still rotating costs speed and loses the trick.
+Hold Space or **Tuck** in the air to cushion the landing. Once the flip window closes, you can also hold **↑** or **W** to tuck through touchdown. Release grabs before landing. Landing sideways or still rotating costs speed and loses the trick.
 
 Use Esc to pause or resume, R to restart, M to toggle audio and H to hide or restore the HUD.
 
