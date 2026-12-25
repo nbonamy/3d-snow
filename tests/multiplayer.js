@@ -330,8 +330,14 @@ try {
   await guest.evaluate(() => gameSocket.close(3001, 'test interruption'))
   await state('paused')
   await host.waitForSelector('#go:enabled')
+  // The host can resume while the guest is adjusting their own settings.
+  if (!live) {
+    await guest.tap('#open-settings')
+    await guest.waitForSelector('#settings[open]')
+  }
   await host.click('#go')
   await state('riding')
+  assert.ok(await guest.isHidden('#settings[open]'))
   await guest.tap('#pause')
   await state('paused')
   assert.ok(await guest.isDisabled('#go'))

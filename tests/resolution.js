@@ -74,16 +74,27 @@ async function check(phone) {
     assert.equal(await page.getAttribute('body', 'data-mode'), mode)
     assert.ok(await group.isHidden())
   }
-  const pause = () => (phone ? page.tap('#pause') : page.keyboard.press('Escape'))
+  async function settings() {
+    if (phone) {
+      await page.tap('#pause')
+      await page.tap('#open-settings')
+    } else {
+      await page.keyboard.press('Escape')
+      await page.focus('#open-settings')
+      await page.keyboard.press('Enter')
+    }
+    await page.waitForSelector('#settings[open]')
+  }
   await start()
-  await pause()
+  await settings()
   assert.ok(await group.isVisible())
   assert.ok(await choice('Auto').isChecked())
   await measure(1)
   const time = await page.textContent('time')
   const position = await group.boundingBox()
   if (!phone) {
-    await page.focus('#back-menu')
+    await page.focus('#close-settings')
+    if (await page.isVisible('#camera')) await page.keyboard.press(useWebKit && mac ? 'Alt+Tab' : 'Tab')
     await page.keyboard.press(useWebKit && mac ? 'Alt+Tab' : 'Tab')
     assert.ok(await choice('Auto').evaluate((input) => document.activeElement === input))
     await page.keyboard.press('Space')
@@ -98,14 +109,19 @@ async function check(phone) {
     await measure(percent / 100)
   }
   await page.screenshot({ path: outputDir + '/' + mode + '.jpg', scale: 'css' })
-  if (phone) await page.tap('#go')
-  else await page.keyboard.press('Escape')
+  if (phone) {
+    await page.tap('#close-settings')
+    await page.tap('#go')
+  } else {
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+  }
   await page.waitForSelector('body[data-state=riding]')
   await page.waitForFunction((t) => document.querySelector('time').textContent !== t, time)
   await measure(0.5)
   await start()
   await measure(0.5)
-  await pause()
+  await settings()
   assert.ok(await choice('50%').isChecked())
   if (phone) {
     await page.setViewportSize({ width: 844, height: 390 })

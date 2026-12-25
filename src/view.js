@@ -219,8 +219,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
   }
 
   let showingGhost = false
-  function draw(r, t, delta, brake, ghost, other, playing = false) {
-    const pose = follow.begin(scene, r)
+  function draw(r, t, delta, brake, ghost, other, playing = false, cameraMode = 'follow') {
+    const pose = follow.begin(scene, r, false, cameraMode)
     let extra
     if (multiplayer) {
       const rival = follow.project(other)

@@ -3,6 +3,7 @@ import { sound } from '@nbonamy/3d-engine-snow/audio.js'
 import { rideControls } from '@nbonamy/3d-engine-snow/controls.js'
 import { railName, railPoints } from '@nbonamy/3d-engine-snow/rails.js'
 import { createView } from './view.js'
+import { cameraSelector } from './settings.js'
 import {
   start,
   advance,
@@ -59,6 +60,7 @@ const clock = (t, digits = 2) => {
 const points = (n) => n.toLocaleString('en-US') + ' pts'
 const active = () => state === 'riding'
 const controls = rideControls({ rider: () => r, active })
+const settings = $('#settings')
 const formatBest = (best, mode) => (mode === 'freestyle' ? points(best.value) : clock(best.value / 1000))
 const scoreboard = $('#duel-scores')
 const callout = $('#callout')
@@ -72,6 +74,7 @@ $('#perfect span').textContent = 'Perfect ×' + perfectBonus
 function change(next) {
   trackRun(next, r, !!match)
   state = body.dataset.state = next
+  if (next !== 'paused' && settings.open) settings.close()
   controls.clear()
   if (r) $('#distance').textContent = distance(r.course.finish)
   if (!active()) audio.silence()
@@ -79,6 +82,8 @@ function change(next) {
   else if (scoreboard.parentElement !== $('aside')) $('aside').prepend(scoreboard)
   if (match && !active()) return matchOverlay()
   if (active()) {
+    // A dismissed pause button can retain keyboard focus until the next paint.
+    if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
     if (!r.time) {
       capture = recorder()
       finish = null
@@ -239,10 +244,13 @@ $('#go').onclick = () => ride()
 $('#pause').onclick = pause
 $('#restart').onclick = () => ride(true)
 $('#audio').onclick = mute
+$('#open-settings').onclick = () => settings.showModal()
+$('#close-settings').onclick = () => settings.close()
 $('#resolution').onchange = ({ target }) => {
   view.setResolution(target.value === 'auto' ? 'auto' : Number(target.value))
 }
 const touch = matchMedia('(pointer: coarse)')
+const camera = cameraSelector($('#camera'))
 const canvas = $('canvas')
 const spinButton = $('#spin')
 const jumpButton = $('#jump')
@@ -258,14 +266,18 @@ controls.bindTouch({
 addEventListener('pointerdown', () => controls.cancelSwitch())
 addEventListener('keydown', (e) => {
   if (!e.repeat) controls.cancelSwitch()
-  if (picker.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
+  if (picker.open || settings.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
   const c = e.code
-  if (e.target.name === 'resolution' && (c === 'Space' || c.startsWith('Arrow'))) return
   if (c === 'Enter' && e.target instanceof HTMLButtonElement) return
   if (c === 'Space' && !active() && e.target.closest?.('button, a')) return
   if (c === 'Enter' && e.target.closest?.('a')) return
   if (c === 'Space' || c.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
+  if (camera && c === 'KeyC') {
+    if (active() && !e.shiftKey && !e.target.closest?.('button, a, input, select, textarea, [contenteditable]'))
+      camera.cycle()
+    return
+  }
   if (active()) controls.keyDown(c)
   if (c === 'KeyM') return mute()
   if (c === 'KeyH') return body.classList.toggle('cinematic')
@@ -331,13 +343,17 @@ function setup() {
   lobby(match)
   refresh()
   picker.showModal()
-  picker.scrollTop = 0
   revealRoute()
   $('#start').focus({ preventScroll: true })
+  // WebKit can scroll to the autofocus button after showModal() returns.
+  requestAnimationFrame(() => { picker.scrollTop = 0 })
 }
 function revealRoute() {
   if (picker.open && tour[pending.slope]) {
+    // Scroll the route list without moving the close button off a short screen.
+    const top = picker.scrollTop
     $('#routes [aria-pressed=true]').scrollIntoView({ block: 'nearest' })
+    picker.scrollTop = top
   }
 }
 window.addEventListener('resize', revealRoute)
@@ -665,7 +681,7 @@ async function loadRun(session) {
     loading.value = loading.max - 1
     await new Promise(requestAnimationFrame)
     if (canceled()) return
-    const renderer = render(next, elapsed, 0, false, null, heat?.other)
+    const renderer = render(next, elapsed, 0, false, null, heat?.other, false, camera?.mode)
     loading.value = loading.max
     await new Promise(requestAnimationFrame)
     if (canceled()) return
@@ -765,7 +781,7 @@ function run() {
       }
     }
     if (state !== 'paused') elapsed += delta
-    const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost, other, active())
+    const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost, other, active(), camera?.mode)
     if (body.dataset.mode !== mode) body.dataset.mode = mode
     requestAnimationFrame(frame)
   }

@@ -81,6 +81,9 @@ Open [the local preview](http://127.0.0.1:5193/) and choose **Drop in**.
 | Spin                  | Hold ← or →, or hold X to spin right        | Drag sideways and hold, or hold Spin |
 | Frontflip or backflip | Hold ↑ or ↓ in the air                      | Drag up or down and hold  |
 | Grab in Freestyle     | Hold G or Shift                             | Hold Grab                 |
+| Camera                | C while riding                              | Pause → Settings          |
+
+Choose **Follow**, **Wide** or **First person** in **Pause → Settings**. Alpenglow remembers your camera on this device.
 
 Release the steering keys to keep your line. Turn the other way to straighten out. Read the yellow arrows ahead of each sharp turn. Cut across open snow to shorten a bend, or use the groomed trail to keep your speed. Steer back if you get stuck at the treeline or a cliff.
 
@@ -102,7 +105,7 @@ Hold Space or **Tuck** in the air to cushion the landing. Once the flip window c
 
 Use Esc to pause or resume, R to restart, M to toggle audio and H to hide or restore the HUD.
 
-Pause to change **Resolution**. **Auto** adjusts the 3D view during play. Pick **100%**, **85%**, **70%** or **50%** to lock the scale. Lower settings can smooth out the ride while the HUD stays sharp. Your browser remembers the choice.
+Open **Pause → Settings** to change **Resolution**. **Auto** adjusts the 3D view during play. Pick **100%**, **85%**, **70%** or **50%** to lock the scale. Lower settings can smooth out the ride while the HUD stays sharp. Your browser remembers the choice.
 
 ## Freestyle scoring
 
@@ -132,6 +135,7 @@ Each different consecutive landing raises the next multiplier by 0.25 up to 2×.
 - `node tests/park.js` plays the built Snow Park with keyboard and touch controls in Chromium.
 - `node tests/audio.js` checks the mute key, sound button, pause and resume in the built game. Add `--webkit` to run it in WebKit.
 - `node tests/resolution.js` checks the built game's 3D resolution, HUD and saved settings with keyboard and touch in HDR and basic mode. Add `--webkit` to run it in WebKit.
+- `node tests/settings.js` checks the pause menu and camera selection with keyboard and touch, including builds with the default camera only. Add `--webkit` to run it in WebKit.
 - `npm run smoke` uses Playwright Chromium to play all three modes and capture desktop and phone screenshots in `.check/`. Install the browser with `npx playwright install chromium --only-shell` if needed.
 
 The original mountain panoramas, conifer atlas and material textures are AI-generated artwork. World Tour uses elevation data for the skyline and procedural winter birches at Niseko. The rider, terrain, track, powder, lighting and audio run locally.

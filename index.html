@@ -17,16 +17,13 @@
     <div id="error" hidden>Couldn’t load the mountain. Check that WebGL 2 is enabled and reload.</div>
     <a class="back-menu" id="back-menu" href="/">← Back to game selection</a>
     <nav>
-      <div id="resolution" role="radiogroup" aria-labelledby="resolution-title">
-        <span id="resolution-title">Resolution</span>
-        <label><input type="radio" name="resolution" value="auto" checked />Auto</label>
-        <label><input type="radio" name="resolution" value="1" />100%</label>
-        <label><input type="radio" name="resolution" value="0.85" />85%</label>
-        <label><input type="radio" name="resolution" value="0.7" />70%</label>
-        <label><input type="radio" name="resolution" value="0.5" />50%</label>
-      </div>
       <button id="restart" title="Restart (R)" aria-label="Restart">
         <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
+      </button>
+      <button id="open-settings" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>
+        </svg>
       </button>
       <button id="pause" title="Pause (Esc)" aria-label="Pause">
         <svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14" /></svg>
@@ -39,6 +36,32 @@
         </svg>
       </button>
     </nav>
+    <dialog id="settings" aria-labelledby="settings-title" closedby="any">
+      <header>
+        <h2 id="settings-title">Settings</h2>
+        <button id="close-settings" aria-label="Close settings" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </header>
+      <div id="camera" role="radiogroup" aria-labelledby="camera-title" aria-keyshortcuts="C" hidden>
+        <span id="camera-title">Camera <kbd class="keys" aria-hidden="true">C</kbd></span>
+        <div class="options">
+          <label><input type="radio" name="camera" value="follow" checked />Follow</label>
+          <label><input type="radio" name="camera" value="wide" />Wide</label>
+          <label><input type="radio" name="camera" value="first-person" />First person</label>
+        </div>
+      </div>
+      <div id="resolution" role="radiogroup" aria-labelledby="resolution-title">
+        <span id="resolution-title">Resolution</span>
+        <div class="options">
+          <label><input type="radio" name="resolution" value="auto" checked />Auto</label>
+          <label><input type="radio" name="resolution" value="1" />100%</label>
+          <label><input type="radio" name="resolution" value="0.85" />85%</label>
+          <label><input type="radio" name="resolution" value="0.7" />70%</label>
+          <label><input type="radio" name="resolution" value="0.5" />50%</label>
+        </div>
+      </div>
+    </dialog>
     <dialog id="slopes" aria-labelledby="slopes-title">
       <a class="back-menu" href="/">← Back to game selection</a>
       <button id="multiplayer" aria-haspopup="dialog">

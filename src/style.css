@@ -92,30 +92,73 @@ nav {
   right: 20px;
   z-index: 2;
 }
-#resolution {
+body:not([data-state='paused']) #open-settings {
   display: none;
 }
-[data-state='paused'] #resolution {
-  display: grid;
-  grid-template-columns: auto repeat(5, 1fr);
-  align-items: center;
-  padding: 3px;
-  border-radius: 24px;
-  background: #102037db;
-  font-size: 13px;
-  font-weight: 680;
+#open-settings, #close-settings {
+  -webkit-tap-highlight-color: transparent;
 }
-#resolution-title {
-  margin: 0 12px;
+#settings {
+  width: min(440px, 94vw);
+  max-height: 94dvh;
+  padding: clamp(16px, 5vw, 26px);
+  font-size: 14px;
+}
+#settings[open] {
+  display: grid;
+  gap: 22px;
+}
+#settings header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#settings h2 {
+  font: var(--display);
+  font-size: 38px;
+  text-transform: uppercase;
+}
+#close-settings {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: #ffffff14;
+  border-radius: 50%;
+}
+#settings [role=radiogroup]:not([hidden]) {
+  display: grid;
+  gap: 10px;
+  align-items: center;
+}
+#settings .options {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  background: #08172d;
+  border-radius: 24px;
+  padding: 3px;
+}
+#camera .options {
+  grid-template-columns: 1fr 1fr 1.35fr;
+}
+#settings span {
+  padding-left: 4px;
   color: #d3e1f3;
 }
-#resolution label {
+#camera kbd {
+  margin-left: 4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  font-size: 11px;
+}
+#settings label {
   position: relative;
-  padding: 9px;
-  border-radius: 20px;
+  padding: 13px 0;
+  border-radius: 22px;
   text-align: center;
 }
-#resolution input {
+#settings input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -124,30 +167,29 @@ nav {
   cursor: pointer;
   touch-action: manipulation;
 }
-#resolution label:hover {
+#settings label:hover {
   background: #ffffff20;
 }
-#resolution label:has(:checked) {
+#settings label:has(:checked) {
   background: white;
   color: #102037;
 }
-#resolution label:has(:focus-visible) {
+#settings label:has(:focus-visible),
+#close-settings:focus-visible {
   outline: 2px solid var(--orange);
 }
-@media (max-width: 720px) {
-  [data-state='paused'] #resolution {
-    position: fixed;
-    top: calc(66px + env(safe-area-inset-top));
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(374px, 96vw);
-    font-size: 12px;
+@media (max-width: 370px) {
+  #settings { font-size: 13px }
+}
+@media (max-height: 410px) and (min-width: 420px) {
+  #settings {
+    width: min(510px, 94vw);
+    padding: 16px 20px;
+    font-size: 13px;
   }
-  #resolution-title {
-    margin: 0 7px;
-  }
-  #resolution label {
-    padding: 12px 0;
+  #settings[open] { gap: 12px }
+  #settings [role=radiogroup]:not([hidden]) {
+    grid-template-columns: 90px 1fr;
   }
 }
 button {
@@ -179,6 +221,9 @@ nav button,
 }
 nav button:hover {
   background: #0b1c33a1;
+}
+[data-state='paused'] nav button {
+  background: #102037c9;
 }
 svg {
   width: 20px;
@@ -577,8 +622,25 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   }
 }
 
+/* Keep the rider visible, even at the smallest landscape sizes. */
+@media (max-width: 1180px), (max-height: 560px) {
+  [data-state='paused'] main :is(.hints, #objective),
+  [data-state='paused'] .eyebrow > :not(#slope) { display: none }
+  [data-state='paused'] .eyebrow { font-size: 11px }
+  [data-state='paused'] h1 { margin: 8px 0 0 }
+  [data-state='paused'] nav {
+    top: calc(12px + env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+  }
+  #back-menu { top: calc(12px + env(safe-area-inset-top)) }
+}
+@media (max-width: 360px) {
+  [data-state='paused'] nav { gap: 4px; right: 8px }
+  #back-menu { padding-inline: 8px; font-size: 11px }
+}
+
 @media (hover: hover) {
-  nav {
+  [data-state='riding'] nav {
     transition: opacity 0.28s;
   }
   [data-state='riding'] nav:not(:hover):not(:focus-within) {
@@ -1420,20 +1482,22 @@ body:not([data-state='paused']) #back-menu,
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-#arcade {
+:is(#settings, #arcade) {
   margin: auto;
-  padding: clamp(16px, 4vw, 28px);
-  width: min(94vw, 470px);
-  max-height: 92dvh;
   border: 1px solid #45566d;
   border-radius: 22px;
   background: linear-gradient(145deg, #203551, #0d1b2d);
   color: white;
-  font-size: 14px;
   touch-action: pan-y;
   overscroll-behavior: contain;
 }
-#arcade::backdrop {
+#arcade {
+  padding: clamp(16px, 4vw, 28px);
+  width: min(94vw, 470px);
+  max-height: 92dvh;
+  font-size: 14px;
+}
+:is(#settings, #arcade)::backdrop {
   background: #030e20b8;
   backdrop-filter: blur(7px);
 }
