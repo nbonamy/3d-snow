@@ -1120,7 +1120,7 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
   margin: 0;
 }
 #ride-title {
-  background-position: 76% 22%;
+  background-position: 59% 55%;
 }
 #rides svg {
   width: 1.28em;
@@ -1268,12 +1268,12 @@ body:not([data-run='freestyle']) :is(.grab-hint, #grab) {
 @media (max-height: 480px) and (min-width: 601px) {
   #ride-title, #mode-title {
     background-repeat: no-repeat;
-    background-size: auto 112%;
+    background-size: auto 103%;
     background-position: right center;
   }
   #ride-title::before, #mode-title::before {
     background:
-      linear-gradient(to left, transparent calc(var(--art-height) * .85), #142438 calc(var(--art-height) * 1.37)),
+      linear-gradient(to left, transparent calc(var(--art-height) * 1.32), #142438 calc(var(--art-height) * 1.8)),
       linear-gradient(transparent 75%, #142438);
   }
 }
