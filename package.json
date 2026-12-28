@@ -15,7 +15,7 @@
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource/barlow-condensed": "^5.3.1",
     "@nbonamy/3d": "git+https://github.com/nbonamy/3d.git#61253369e44eceece749866843704f3fc2696406",
-    "@nbonamy/3d-engine-snow": "git+https://github.com/nbonamy/3d-engine-snow.git#47e0fcd255d35ecc4ab8a930138414004cb6c855",
+    "@nbonamy/3d-engine-snow": "git+https://github.com/nbonamy/3d-engine-snow.git#d9e4825f9b8fce743f80db81d4b938246da37fdf",
     "three": "0.187.0"
   },
   "devDependencies": {
