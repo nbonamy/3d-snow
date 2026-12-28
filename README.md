@@ -71,6 +71,8 @@ npm run dev
 
 Open [the local preview](http://127.0.0.1:5193/) and choose **Drop in**.
 
+HDR uses WebGPU when available. To compare the same run in WebGL2, open [WebGL2](http://127.0.0.1:5193/?webgl2) or [Basic](http://127.0.0.1:5193/?basic).
+
 `npm ci` installs the pinned [3D engine](https://github.com/nbonamy/3d) and [snow engine](https://github.com/nbonamy/3d-engine-snow) from GitHub. To test local engine edits, install dependencies in `../3d` and `../3d-engine-snow`, then run `npm run engine:local` here. Run `npm ci` to restore the pins. Restart Vite after switching.
 
 | Action                | Keyboard                                    | Touch                     |
@@ -134,7 +136,7 @@ Each different consecutive landing raises the next multiplier by 0.25 up to 2×.
 - `npm run build` creates the production site in `dist/`.
 - `node tests/park.js` plays the built Snow Park with keyboard and touch controls in Chromium.
 - `node tests/audio.js` checks the mute key, sound button, pause and resume in the built game. Add `--webkit` to run it in WebKit.
-- `node tests/resolution.js` checks the built game's 3D resolution, HUD and saved settings with keyboard and touch in HDR and basic mode. Add `--webkit` to run it in WebKit.
+- `node tests/resolution.js` checks 3D resolution, HUD and saved settings with keyboard and touch. Add `--webgpu` to require native WebGPU and verify continued riding after device loss. Add `--webkit` to run it in WebKit.
 - `node tests/settings.js` checks the pause menu and camera selection with keyboard and touch, including builds with the default camera only. Add `--webkit` to run it in WebKit.
 - `npm run smoke` uses Playwright Chromium to play all three modes and capture desktop and phone screenshots in `.check/`. Install the browser with `npx playwright install chromium --only-shell` if needed.
 

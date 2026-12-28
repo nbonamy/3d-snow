@@ -251,11 +251,10 @@ $('#resolution').onchange = ({ target }) => {
 }
 const touch = matchMedia('(pointer: coarse)')
 const camera = cameraSelector($('#camera'))
-const canvas = $('canvas')
 const spinButton = $('#spin')
 const jumpButton = $('#jump')
-controls.bindTouch({
-  canvas,
+const onCanvasChange = controls.bindTouch({
+  canvas: $('body > canvas'),
   jump: jumpButton,
   grab: $('#grab'),
   spin: spinButton,
@@ -310,6 +309,10 @@ document.addEventListener('visibilitychange', () => {
 })
 
 let view
+function showRenderer({ mode, backend }) {
+  if (body.dataset.mode !== mode) body.dataset.mode = mode
+  if (body.dataset.backend !== backend) body.dataset.backend = backend
+}
 const loading = $('#load-progress')
 const picker = $('#slopes')
 const trackLink = $('#track-link')
@@ -655,7 +658,7 @@ async function loadRun(session) {
     if (canceled()) return
     const heat = multiplayer ? new Heat(session.host, next) : null
     if (!view) {
-      view = createView(canvas)
+      view = createView($('body > canvas'), onCanvasChange)
       const option = $('#resolution input[value="' + view.getResolution().mode + '"]')
       if (option) option.checked = true
       else view.setResolution('auto')
@@ -688,7 +691,7 @@ async function loadRun(session) {
     draw = render
     pairView = multiplayer
     r = next
-    body.dataset.mode = renderer
+    showRenderer(renderer)
     body.dataset.run = mode
     body.dataset.slope = id
     $('#slope b').textContent = slope.name
@@ -709,7 +712,7 @@ async function loadRun(session) {
     body.dataset.night = String(night)
     $('#conditions').textContent =
       mode + ' · ' + (night ? 'Night' + (weather === 'sunny' ? '' : ' · ' + weather) : weather)
-    canvas.setAttribute('aria-label', 'Descent on ' + slope.name)
+    $('body > canvas').setAttribute('aria-label', 'Descent on ' + slope.name)
     $('#objective').textContent = {
       freeride:
         (next.course.closedLoop ? 'Take Raccourci into Combe de Caron.' : slope.hint) ??
@@ -781,8 +784,8 @@ function run() {
       }
     }
     if (state !== 'paused') elapsed += delta
-    const mode = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost, other, active(), camera?.mode)
-    if (body.dataset.mode !== mode) body.dataset.mode = mode
+    const renderer = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost, other, active(), camera?.mode)
+    showRenderer(renderer)
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)

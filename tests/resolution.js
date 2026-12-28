@@ -9,6 +9,7 @@ const server = process.env.SITE ? null : await preview({ preview: { host: '127.0
 const url = process.env.SITE || server.resolvedUrls.local[0]
 const mac = process.platform === 'darwin'
 const useWebKit = process.argv.includes('--webkit')
+const requireWebGPU = process.argv.includes('--webgpu')
 const browser = useWebKit
   ? await webkit.launch()
   : await chromium.launch({ args: mac ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'] })
@@ -30,14 +31,9 @@ async function check(phone) {
   await page.route('**/api/client.js*', (route) =>
     route.fulfill({ contentType: 'text/javascript', body: 'export const arcade = () => ({name: ""})' }),
   )
-  await page.addInitScript((basic) => {
+  await page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype
-    const { getExtension, drawElements } = gl
-    if (basic) {
-      gl.getExtension = function (name) {
-        return name === 'EXT_color_buffer_float' ? null : getExtension.call(this, name)
-      }
-    }
+    const { drawElements } = gl
     // Sample one indexed mountain draw. Ignore square shadow maps and fullscreen passes.
     gl.drawElements = function (...args) {
       if (!window.mountain && args[1] > 1000) {
@@ -46,7 +42,24 @@ async function check(phone) {
       }
       return drawElements.apply(this, args)
     }
-  }, phone)
+    if (!window.GPUTexture) return
+    // On WebGPU the mountain fills the non-square color + depth target.
+    const sizes = new WeakMap()
+    const { createView } = GPUTexture.prototype
+    GPUTexture.prototype.createView = function (...args) {
+      const view = createView.apply(this, args)
+      sizes.set(view, [this.width, this.height])
+      return view
+    }
+    const { beginRenderPass } = GPUCommandEncoder.prototype
+    GPUCommandEncoder.prototype.beginRenderPass = function (pass) {
+      if (!window.mountain && pass.depthStencilAttachment) {
+        const size = sizes.get(pass.colorAttachments[0]?.view)
+        if (size && size[0] !== size[1]) window.mountain = size
+      }
+      return beginRenderPass.call(this, pass)
+    }
+  })
   const group = page.getByRole('radiogroup', { name: 'Resolution' })
   const choice = (name) => group.getByRole('radio', { name, exact: true })
   async function measure(value) {
@@ -64,14 +77,19 @@ async function check(phone) {
     assert.deepEqual(output, [Math.floor(width * ratio), Math.floor(height * ratio)])
     assert.deepEqual(hud, [400, 360])
     assert.deepEqual(viewport, output.map((n) => Math.floor(n * value)))
-    console.log(mode, value, viewport, 'canvas', output)
+    console.log(await page.getAttribute('body', 'data-backend'), mode, value, viewport, 'canvas', output)
   }
   async function start() {
-    await page.goto(url)
+    const target = new URL(url)
+    if (phone) target.searchParams.set('basic', '')
+    await page.goto(target.href)
     await page.click('[data-ride=skis]')
     await page.click('#start')
     await page.waitForSelector('body[data-state=riding]')
     assert.equal(await page.getAttribute('body', 'data-mode'), mode)
+    if (phone || requireWebGPU) {
+      assert.equal(await page.getAttribute('body', 'data-backend'), phone ? 'webgl2' : 'webgpu')
+    }
     assert.ok(await group.isHidden())
   }
   async function settings() {
@@ -119,6 +137,28 @@ async function check(phone) {
   await page.waitForSelector('body[data-state=riding]')
   await page.waitForFunction((t) => document.querySelector('time').textContent !== t, time)
   await measure(0.5)
+  if (requireWebGPU && !phone) {
+    // The replacement canvas must steer the ongoing run and keep the HUD and held keys.
+    const canvas = page.locator('body > canvas')
+    const label = await canvas.getAttribute('aria-label')
+    await page.keyboard.down('Space')
+    await page.waitForFunction(() => document.querySelector('#jump').textContent === 'Tuck')
+    await canvas.evaluate((c) => c.getContext('webgpu').getConfiguration().device.destroy())
+    await page.waitForSelector('body[data-state=riding][data-backend=webgl2]')
+    assert.equal(await canvas.getAttribute('aria-label'), label)
+    assert.match(await page.textContent('#jump'), /Tuck|Release/)
+    await page.keyboard.up('Space')
+    await measure(0.5)
+    const speed = Number(await page.textContent('#pace strong'))
+    await page.mouse.move(400, 300)
+    await page.mouse.down()
+    await page.mouse.move(400, 425)
+    await page.waitForFunction(
+      (before) => Number(document.querySelector('#pace strong').textContent) < before - 10,
+      speed,
+    )
+    await page.mouse.up()
+  }
   await start()
   await measure(0.5)
   await settings()
