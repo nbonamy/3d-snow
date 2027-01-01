@@ -12,8 +12,31 @@ from pyproj import Transformer
 from rasterio.merge import merge
 from rasterio.warp import transform_bounds
 from rasterio.windows import from_bounds
-from scipy.ndimage import distance_transform_edt, map_coordinates
-from sources import cache, fetch, glo_grid
+from scipy.ndimage import distance_transform_edt, map_coordinates, spline_filter
+from sources import cache, copernicus, fetch, glo_grid
+
+
+def khumbu(coord, bounds):
+    """Interpolate the native one-arcsecond grid across the Everest ridges."""
+    # Include the 8 m terrain tiles and room for the spline on each side.
+    box = transform_bounds(coord.crs, "EPSG:4326", *bounds)
+    # The samples sit on whole seconds, half a cell inside the raster bounds.
+    clip = (np.round(np.array(box) * 3600) + [-72.5, -72.5, 72.5, 72.5]) / 3600
+    west, south, east, north = clip
+    paths = [
+        copernicus(lon, lat)
+        for lon in range(math.floor(west), math.ceil(east))
+        for lat in range(math.floor(south), math.ceil(north))
+    ]
+    dem, transform = merge(paths, bounds=tuple(clip))
+    heights = spline_filter(dem[0])
+    to_pixel = ~transform
+
+    def sample(x, y):
+        i, j = to_pixel * coord.to_geo(x, y)
+        return map_coordinates(heights, (j - 0.5, i - 0.5), order=3, prefilter=False, cval=np.nan)
+
+    return sample
 
 
 def raster(coord, paths, crs, res, zero=-9999):

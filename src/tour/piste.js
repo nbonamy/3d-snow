@@ -1,3 +1,15 @@
+// World metres keep the slope angle independent of the skier's heading
+// and the varying spacing between sections on the inside of a bend.
+export function expeditionReading({ course, x, s, y }) {
+  if (!course.settings?.expedition) return ''
+  const { e, n } = course.world(x, s)
+  const { ground } = course
+  const east = ground(e + 3, n) - ground(e - 3, n)
+  const north = ground(e, n + 3) - ground(e, n - 3)
+  const pitch = Math.atan2(Math.hypot(east, north), 6)
+  return Math.round(y).toLocaleString('en-US') + ' m · ' + Math.round(pitch * 180 / Math.PI) + '°'
+}
+
 // The two routes share their approach and valley signs. The scenic loop's
 // extra distance only counts once it rejoins the shared piste.
 export function pisteAt(course, s) {

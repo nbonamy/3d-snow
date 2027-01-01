@@ -3,6 +3,8 @@ import { remarkables } from './remarkables.js'
 import { jackson } from './jackson.js'
 import { whistler } from './whistler.js'
 import { streif } from './streif.js'
+import { landmarks as everest } from './everest.js'
+import { landmarks as montblanc } from './montblanc.js'
 
 const graphite = [0.036, 0.047, 0.063, 8]
 const silver = [0.44, 0.52, 0.57, 9]
@@ -89,6 +91,8 @@ function swissFlags(b, c) {
 }
 
 export function landmarks(b, c, panel, night) {
+  if (c.id === 'everest') everest(b, c, panel, night)
+  if (c.id === 'montblanc') montblanc(b, c, panel, night)
   if (c.id === 'remarkables') remarkables(b, c, panel, night)
   if (c.id === 'hirafu') hirafu(b, c, panel, night)
   if (c.id === 'corbet') jackson(b, c, panel, night)

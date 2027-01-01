@@ -1,6 +1,8 @@
 import { buildTour, decode } from './course.js'
 import { slopes, zone } from '../courses.js'
 import { parks } from '../park.js'
+import { everest } from './everest.js'
+import { montblanc } from './montblanc.js'
 
 // Freestyle kickers are specified in metres down the run, fraction of
 // the piste half-width and height above the winter surface.
@@ -834,6 +836,8 @@ export const tour = {
       [2100, -0.14, 2.7],
     ],
   },
+  everest,
+  montblanc,
 }
 export const destinations = { ...slopes, ...tour, ...parks }
 export const collectionFor = (id) => parks[id] ? 'park' : tour[id] ? 'world' : 'originals'

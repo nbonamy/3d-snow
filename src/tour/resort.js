@@ -10,7 +10,7 @@ export function resort(b, course, night, panel, tracks = 1, piste) {
   const shape = relief(b, course, tracks, piste)
   outcrops(b, course)
   if (course.fork) outcrops(b, course.fork.loop)
-  forest(b, course)
+  if (course.terrain.treeline > 0) forest(b, course)
   village(b, course, night)
   landmarks(b, course, panel, night)
   markers(b, course, panel, night)

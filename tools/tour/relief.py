@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter, zoom
+from scipy.ndimage import gaussian_filter, map_coordinates, zoom
 from sources import glo_grid
 
 
@@ -16,8 +16,72 @@ def sat(x):
     return np.clip(x, 0, 1)
 
 
-def winter(name, spec, coord, centre, ground, trees, land):
-    resolution = 2048
+def buttresses(h, x, y, u):
+    """Break up the smoothed walls of the 30 m grid outside the game line."""
+    rock = np.random.default_rng(411).standard_normal((219, 219), dtype=np.float32)
+
+    def field(e, n):
+        return map_coordinates(rock, (e, n), order=1, mode="grid-wrap")
+
+    # Intersect two sets of fractures, with finer debris on their flanks.
+    # Texture detail only. The mesh follows the measured ridges.
+    a, b = field(x / 210, y / 210), field(-y / 195, x / 195)
+    e, n = x + 40 * a, y + 38 * b
+    wide = 0.5 - np.abs(field(e / 121, n / 94))
+    fine = 0.5 - np.abs(field((0.91 * e - 0.53 * n) / 47, (0.49 * e + 0.81 * n) / 44))
+    faces = 28 * wide + 19 * fine + 6.5 * field(x / 28 + b, y / 26 + a)
+    slope = np.hypot(*np.gradient(h, u, u))
+    weight = sat((slope - 0.31) * 2.25) * sat((h - 3800) / 710)
+    h += weight * np.clip(faces, -30, 30)
+
+
+def alpine(h, u, sx, sy, slope, sun, grain, variation, noise):
+    # Wind strips convex ribs first. Streak the remaining snow down the
+    # fall line, with finer layers of exposed rock across the slope.
+    step = np.gradient(u)
+    spurs = (h - gaussian_filter(h, 3.8)) / np.sqrt(step[:, None] * step)
+    streaks = noise(2) + 0.6 * grain
+    v, w = np.indices(h.shape, dtype=np.float32)
+    norm = np.maximum(slope, 0.06)
+    dx, dy = sx / norm, sy / norm
+    ribs = streaks.copy()
+    for i in [-5, -3, -1, 1, 3, 5]:
+        ribs += map_coordinates(streaks, (v + i * dy, w + i * dx), order=1, mode="nearest")
+    detail = 0.32 * variation + 0.18 * ribs
+    strata = np.sin(h * 0.27 + 0.029 * u + 1.6 * detail)
+    bare = sat((slope - 1.11 + 0.35 * detail + 0.15 * spurs + 0.115 * grain + 0.175 * strata) * 5.5)
+    ice = sat((slope - 0.53 + 0.17 * detail) * 1.8) * (1 - bare)
+    snow = 0.97 + 0.052 * grain + 0.04 * variation
+    rock = np.clip(0.09 + 0.014 * ribs + 0.035 * (strata + grain), 0.016, 0.32)
+    # Shade the fine details missing from the distant mesh.
+    yd, xd = np.gradient(gaussian_filter(detail, 0.6) + 0.18 * spurs)
+    shade = np.clip(-1.28 * (sun[0] * xd + sun[2] * yd), -0.85, 0.56)
+    weight = sat((slope - 0.37) * 1.75)
+    light = (snow + (rock - snow) * bare) * (1 - 0.13 * weight) * (1 + shade * weight)
+    return light[:, :, None] * np.stack(
+        [0.99 - 0.29 * ice, 1 - 0.12 * ice, 1.015 + 0.05 * ice], axis=2
+    )
+
+
+def landscape(spec, coord, ground, x, y, profiles):
+    """Blend the local survey into the horizon identically on every grid."""
+    h = glo_grid(coord, x, y)
+    bounds = spec["bounds"]
+    fade = np.minimum(
+        np.minimum(x - bounds[0], y - bounds[1]), np.minimum(bounds[2] - x, bounds[3] - y)
+    )
+    region = fade > 0
+    z = ground(x[region], y[region])
+    local = sat(fade[region] / 240)
+    h[region] += local * (z - h[region])
+    if profiles:
+        profiles(x, y, h)
+    return h, region, local, z
+
+
+def winter(name, spec, coord, centre, ground, trees, land, profiles=None):
+    glacier = spec.get("ungroomed")
+    resolution = 3072 if glacier else 2048
     low, high = centre.min(axis=0), centre.max(axis=0)
     origin = np.rint((low + high) * 0.5)
     step = np.ceil((2 * spec.get("sight", 11200) + (high - low).max()) / resolution)
@@ -29,15 +93,9 @@ def winter(name, spec, coord, centre, ground, trees, land):
     if focus != 1:
         u = focus * u / (1 - 2 * (1 - focus) * np.abs(u) / size)
     x, y = np.meshgrid(origin[0] + u, origin[1] - u)
-    h = glo_grid(coord, x, y)
-    bounds = spec["bounds"]
-    fade = np.minimum(
-        np.minimum(x - bounds[0], y - bounds[1]), np.minimum(bounds[2] - x, bounds[3] - y)
-    )
-    region = fade > 0
-    z = ground(x[region], y[region])
-    local = sat(fade[region] / 240)
-    h[region] += local * (z - h[region])
+    h, region, local, z = landscape(spec, coord, ground, x, y, profiles)
+    if spec.get("region") == "khumbu":
+        buttresses(h, x, y, u)
     rng = np.random.default_rng(42)
 
     def noise(scale=1):
@@ -74,6 +132,10 @@ def winter(name, spec, coord, centre, ground, trees, land):
     base = 0.98 - 0.74 * ice - 0.65 * k + 0.064 * grain + 0.04 * variation
     light = np.clip(base * (0.66 + 0.48 * shelter), 0.08, 1.15)
     rgb = np.stack([light * 0.98, light, light * 1.03], axis=2)
+    if glacier:
+        high = alpine(h, u, sx, sy, slope, sun, grain, variation, noise)
+        blend = sat((h - spec["treeline"] - 120) / 480)
+        rgb += blend[:, :, None] * (high - rgb)
     if "woodland" in spec:
         rgb *= 1 - forest[:, :, None] * np.array([0.92, 0.87, 0.79]) * spec["woodland"]
     if "snowline" in spec:
@@ -117,5 +179,5 @@ def winter(name, spec, coord, centre, ground, trees, land):
         rgb[h < spec["water"]] = [0.049, 0.26, 0.38]
     pixels = (sat(rgb) ** (1 / 2.2) * 255).astype("uint8")
     path = Path("src/tour/data") / (name + ".webp")
-    Image.fromarray(pixels).save(path, quality=88)
+    Image.fromarray(pixels).save(path, quality=78 if glacier else 88)
     return [*origin, size, focus] if focus != 1 else [*origin, size]

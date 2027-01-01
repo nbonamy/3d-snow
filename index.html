@@ -17,6 +17,11 @@
     <div id="error" hidden>Couldn’t load the mountain. Check that WebGL 2 is enabled and reload.</div>
     <a class="back-menu" id="back-menu" href="/">← Back to game selection</a>
     <nav>
+      <button id="peaks" title="Mountain panorama (V)" aria-label="Mountain panorama" aria-keyshortcuts="V" aria-haspopup="dialog" aria-controls="lookout" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 19 10.5 4 19 19H2Zm13-7 2-3 5 10h-3M7 11l2.5 1 2-2 2.5 1"/>
+        </svg>
+      </button>
       <button id="restart" title="Restart (R)" aria-label="Restart">
         <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
       </button>
@@ -298,6 +303,7 @@
           <canvas id="score-snow" width="576" height="240" aria-hidden="true" hidden></canvas>
         </div>
         <strong>0</strong> km/h
+        <div id="altimeter" aria-label="Altitude and slope angle"></div>
       </div>
       <div id="stats">
         <div id="stance"></div>

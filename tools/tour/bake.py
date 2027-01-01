@@ -11,8 +11,17 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from regional import hokkaido, land_cover, otago, swiss, tyrol, whistler, wyoming
-from relief import winter
+from regional import (
+    hokkaido,
+    khumbu,
+    land_cover,
+    otago,
+    swiss,
+    tyrol,
+    whistler,
+    wyoming,
+)
+from relief import landscape, winter
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 from scipy.optimize import isotonic_regression
 from scipy.spatial import cKDTree
@@ -179,11 +188,19 @@ def frame(spec, ground):
                 v = sat(1 - ((dx[use] / w[use] - side) / 1.15) ** 2)
                 h[use] += rise * u**2 * (3 - 2 * u) * v**2
         # Pushed-out powder at the two margins of a groomed slope.
-        h += (
-            0.39
-            * np.exp(-(((dist - w - 1.6) / 1.9) ** 2))
-            * (0.89 + 0.11 * np.sin(x * 0.47 + y * 0.29))
-        )
+        if not spec.get("ungroomed"):
+            h += (
+                0.39
+                * np.exp(-(((dist - w - 1.6) / 1.9) ** 2))
+                * (0.89 + 0.11 * np.sin(x * 0.47 + y * 0.29))
+            )
+        if "summit_spot" in spec:
+            # Extrapolating the start grade uphill puts an extra crest behind
+            # the rider. Round that shoulder back down from the measured top.
+            e, n, top = spec["summit_spot"][:3]
+            r = np.hypot(x - e, y - n)
+            h = np.minimum(h, top - np.minimum(0.12 * r, 18))
+            h = np.where(r < 6, np.maximum(h, top - 0.68 * r), h)
         return h, amount
 
     return {"finish": finish, "stations": samples.tolist()}, centre, grade, station
@@ -236,6 +253,9 @@ def routes(spec, ground):
 
 
 def source(spec, coord, land):
+    if spec.get("region") == "khumbu":
+        return khumbu(coord, spec["bounds"]), lambda x, y, h: np.zeros_like(h)
+
     dem = {"otago": otago, "wyoming": wyoming, "canada": whistler, "hokkaido": hokkaido}.get(
         spec.get("region")
     )
@@ -264,9 +284,9 @@ def source(spec, coord, land):
     return ground, lambda x, y, h: sat((canopy(x, y) - h - 3) / 10)
 
 
-def tiles(centre, spacing, reach):
+def tiles(centre, spacing, reach, stride=8):
     size = TILE * spacing
-    tree = cKDTree(centre[::8])
+    tree = cKDTree(centre[::stride])
     low = np.floor((centre.min(axis=0) - reach) / size).astype(int)
     high = np.floor((centre.max(axis=0) + reach) / size).astype(int)
     return [
@@ -280,13 +300,83 @@ def tiles(centre, spacing, reach):
 def with_spot_height(base, anchor):
     # A mapped spot height restores the sharp summit that a 30 m
     # cell averages away. Taper the correction to the surrounding DTM.
-    e, n, z, radius = anchor
+    e, n, z, north_radius = anchor[:4]
+    east_radius = anchor[4] if len(anchor) == 5 else north_radius
     delta = z - base(np.array([e]), np.array([n]))[0]
 
     def ground(x, y):
-        return base(x, y) + delta * np.exp(-((x - e) ** 2 + (y - n) ** 2) / radius**2)
+        dx, dy = (x - e) / east_radius, (y - n) / north_radius
+        return base(x, y) + delta * np.exp(-(dx**2 + dy**2))
 
     return ground
+
+
+def summit_profiles(spec, coord, ground):
+    """Sample the native grid at the named peaks, including outside the ski corridor."""
+    radius = 400
+    peaks = {
+        name: (x, y, z - (offset[0] if offset else 0)) for name, x, y, z, *offset in spec["peaks"]
+    }
+    west, south, east, north = spec["bounds"]
+    if spec.get("region") == "khumbu":
+        xy = np.array(list(peaks.values()))[:, :2]
+        native = khumbu(coord, [*(xy.min(axis=0) - radius), *(xy.max(axis=0) + radius)])
+    else:
+        native = None
+    crest = spec.get("crest", [])
+    patches = []
+    for name, (e, n, top) in peaks.items():
+        if [e, n] == spec["summit_spot"][:2] or name in crest:
+            continue
+        if west + radius < e < east - radius and south + radius < n < north - radius:
+            read = ground
+        else:
+            read = native or ign(coord, (e - radius, n - radius, e + radius, n + radius))
+        delta = top - read(np.array([e]), np.array([n]))[0]
+        patches.append((e, n, read, delta))
+
+    def apply(x, y, h):
+        for e, n, read, delta in patches:
+            region = (np.abs(x - e) < radius) & (np.abs(y - n) < radius)
+            a, b = x[region], y[region]
+            d = np.hypot(a - e, b - n)
+            # Restore the point elevation lost to averaging. Retain the
+            # surveyed shoulders and fade the local DEM into the wider grid.
+            z = read(a, b) + delta * sat(1 - d / max(100, 1.8 * abs(delta))) ** 1.5
+            h[region] += sat((radius - d) / 110) * (z - h[region])
+        if crest:
+            # A narrow arête can disappear across several DEM cells. Follow
+            # the measured tops and passes as one ridge, preserving both faces.
+            e, n, z = np.array([peaks[v] if isinstance(v, str) else v for v in crest]).T
+            use = (
+                (x > e[0] - radius)
+                & (x < e[-1] + radius)
+                & (y > n.min() - radius)
+                & (y < n.max() + radius)
+            )
+            a, b = x[use], y[use]
+            u = np.clip(a, e[0], e[-1])
+            v = np.interp(u, e, n)
+            diff = np.interp(u, e, z) - ground(u, v)
+            d = np.hypot(a - u, b - v)
+            h[use] += diff * sat(1 - d / radius) ** 1.6
+
+    return apply
+
+
+def join_edges(blocks, heights, stride):
+    """Match the coarser grid along the outside edge of each tile group."""
+    inside = set(blocks)
+    u = np.arange(TILE + 1)
+    for (x, y), tile in zip(blocks, heights):
+        for other, edge in [
+            ((x - 1, y), tile[:, 0]),
+            ((x + 1, y), tile[:, -1]),
+            ((x, y - 1), tile[0, :]),
+            ((x, y + 1), tile[-1, :]),
+        ]:
+            if other not in inside:
+                edge[:] = np.interp(u, u[::stride], edge[::stride])
 
 
 def bake(name):
@@ -300,6 +390,8 @@ def bake(name):
     ground, trees = source(spec, coord, land)
     if "summit_spot" in spec:
         ground = with_spot_height(ground, spec["summit_spot"])
+    for anchor in spec.get("spot_heights", []):
+        ground = with_spot_height(ground, anchor)
     meta, centre, grade, coverage = routes(spec, ground)
     if "runout" in spec:
         meta["runout"] = spec["runout"]
@@ -316,33 +408,63 @@ def bake(name):
     )
     if "sight" in spec:
         meta["sight"] = spec["sight"]
+    profiles = None
+    if "peaks" in spec:
+        meta["peaks"] = []
+        for label, x, y, altitude, *offset in spec["peaks"]:
+            point = {"name": label, "at": [x, y], "altitude": altitude}
+            if offset:
+                point["offset"] = offset[0]
+            meta["peaks"].append(point)
+        profiles = summit_profiles(spec, coord, ground)
     if "landmarks" in spec:
         meta["landmarks"] = spec["landmarks"]
-    meta["map"] = winter(name, spec, coord, centre, ground, trees, land)
+    meta["map"] = winter(name, spec, coord, centre, ground, trees, land, profiles)
     chunks = []
     levels = [(1, 42), *LEVELS] if "couloir" in spec else LEVELS
-    for step, reach in levels:
+    if profiles:
+        levels = [(2, 112), (8, 820), (16, 400), (32, 5400), (64, 17200)]
+    inner = []
+    for layer, (step, reach) in enumerate(levels):
         line = coverage
         if step == 1:
             a, b = spec["couloir"]
             line = centre[a:b]
-        blocks = tiles(line, step, reach)
+        if step == 16:
+            points = np.array([p["at"] for p in meta["peaks"]])
+            blocks = tiles(points, step, reach, stride=1)
+        else:
+            blocks = tiles(line, step, reach)
         if step == 8 and "summit" in spec:
             # Keep the summit separate from the coarser mountain horizon.
             meta["summit"] = spec["summit"]
             extra = tiles(np.array([spec["summit"]]), step, 1320)
             blocks += [p for p in extra if p not in blocks]
+        # A fine tile must meet its immediate parent everywhere along its
+        # edge, even around the small islands of detail on remote peaks.
+        if profiles and inner:
+            ratio = step // levels[layer - 1][0]
+            halo = {
+                ((i + dx) // ratio, (j + dy) // ratio)
+                for i, j in inner
+                for dx in (-1, 1)
+                for dy in (-1, 1)
+            }
+            blocks.extend(sorted(halo.difference(blocks)))
+        inner = blocks
         meta["levels"].append({"step": step, "count": len(blocks)})
         # Border samples for interpolation and central differences.
         iy, ix = np.mgrid[0 : TILE + 1, 0 : TILE + 1]
         bx, by = np.asarray(blocks).T
         x = (bx[:, None, None] * TILE + ix) * step
         y = (by[:, None, None] * TILE + iy) * step
-        if step >= 32:
-            h = glo_grid(coord, x, y)
+        if profiles and step >= 8:
+            h = landscape(spec, coord, ground, x, y, profiles)[0]
+        else:
+            h = glo_grid(coord, x, y) if step >= 32 else ground(x, y)
+        if step >= 16:
             vegetation = sat((spec["treeline"] - h) / 310) * spec["forest"]
         else:
-            h = ground(x, y)
             dist, index = tree.query(np.stack([x, y], axis=-1))
             vegetation = trees(x, y, h)
             # Ignore lift stations and buildings in the vegetation mask.
@@ -353,7 +475,9 @@ def bake(name):
             vegetation = gaussian_filter(vegetation, (0, 3 / step, 3 / step))
             h, mask = grade(x, y, dist, index, h)
             vegetation = np.where(mask > 0.02, -mask, vegetation)
-        if not (np.isfinite(h).all() and -300 < h.min() < h.max() < 6600):
+        if profiles and layer + 1 < len(levels):
+            join_edges(blocks, h, levels[layer + 1][0] // step)
+        if not (np.isfinite(h).all() and -300 < h.min() < h.max() < 9000):
             raise ValueError(f"Bad elevations {h.min()}..{h.max()}")
         for (i, j), elevation, cover in zip(blocks, h, vegetation):
             # One origin per tile. Delta coding keeps sloping snow compact.

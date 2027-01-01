@@ -1,5 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three'
 import { gateRadius } from '../courses.js'
+import { summitFinish } from './expedition.js'
 
 const colours = { blue: '#005bab', black: '#121924', red: '#ce1831', green: '#0b8453' }
 const dark = [0.035, 0.051, 0.07, 8],
@@ -12,9 +13,9 @@ const loopLabel = (c) => (c.closedLoop ? 'CIME FERMÉE' : 'CIME  +' + (c.fork.lo
 // A single original type atlas covers the piste, finish and lift names.
 export function signage(course) {
   const c = document.createElement('canvas')
-  const rows = 16
+  const expedition = course.settings.expedition
   c.width = 2048
-  c.height = rows * 128
+  c.height = expedition ? Math.ceil((course.lifts.length + 1) / 4) * 128 : 2048
   const g = c.getContext('2d')
   const labels = new Map()
   function label(name, colour, icon) {
@@ -68,6 +69,17 @@ export function signage(course) {
     g.textAlign = 'center'
     g.fillText(name, x + (icon ? 308 : 256), y + 68, icon ? 350 : 452)
     labels.set(name, [x + 4, y + 4])
+  }
+  // The summits use pennants in place of piste signs. Only the finish
+  // and any nearby lift stations need lettering.
+  if (expedition) {
+    label(course.settings.finishName, 'red')
+    g.fillStyle = 'white'
+    for (const x of [22, 450]) {
+      for (let i = 0; i < 4; i++) g.fillRect(x + (i % 2) * 20, 24 + i * 20, 20, 20)
+    }
+    for (const l of course.lifts) if (l.name) label(l.name)
+    return { panel, texture: c.toDataURL() }
   }
   if (course.id === 'remarkables') label('THE REMARKABLES', 'green')
   if (course.id === 'hirafu') label('AYA NISEKO', 'black')
@@ -211,6 +223,11 @@ function station(b, c) {
 
 export function markers(b, c, panel, night) {
   const at = station(b, c)
+  if (c.settings.expedition) {
+    summitFinish(b, c, panel, night, at)
+    competition(b, c, at, 0, c.finish)
+    return
+  }
   // A trailhead marker and a top-station name help orient the first turns.
   const gate = Math.min(c.width(18) * 0.78, 7.8)
   const trailhead = c.id === 'streif' || c.id === 'corbet' ? [] : c.id === 'whistler' ? [-1] : [-1, 1]
@@ -283,6 +300,10 @@ function onPiste(b, c, panel, night, from, to) {
     }
   }
   for (const args of c.settings.nets ?? []) fence(b, c, ...args)
+  competition(b, c, at, from, to)
+}
+
+function competition(b, c, at, from, to) {
   for (const [i, g] of c.gates.entries()) {
     if (g.s < from || g.s >= to) continue
     for (const k of [-1, 1]) {

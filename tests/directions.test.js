@@ -12,6 +12,17 @@ function terrain(id) {
   return buildTour(data, 'freeride', tour[id])
 }
 
+test('summit pennants mark the exposed bends before the glaciers', () => {
+  for (const [id, bends] of [
+    ['everest', [[570, -1], [940, 1]]],
+    ['montblanc', [[52, -1], [184, 1]]],
+  ]) {
+    const turns = directions(terrain(id))
+    for (const [at, dir] of bends)
+      assert.ok(turns.some((t) => Math.abs(t.s - at) < 40 && t.dir === dir), id + ' bend at ' + at)
+  }
+})
+
 test('the ridge points right then left before the blind entry to Corbet’s', () => {
   const c = terrain('corbet')
   const turns = directions(c)

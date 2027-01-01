@@ -309,9 +309,10 @@ function piste(data, mode, settings, stations, snow, clearTo = data.finish) {
       if (settings.unmarked && s >= settings.unmarked[0] && s < settings.unmarked[1]) continue
       if (split && abs(s - split) < 30) continue
       const side = gates.length % 2 ? 1 : -1
-      const offset =
-        settings.gateOffsets?.[s] ??
-        side * min(max(0, width(s) - 4.5), width(s) * 0.48, 8.5 + 3 * cos(i * 1.12))
+      // Narrow the slalom on exposed faces. A hand-placed gate at a bend
+      // still takes priority over the local limit on the offset.
+      const span = min(max(0, width(s) - 4.5), width(s) * 0.48, 8.5 + 3 * cos(i * 1.12))
+      const offset = settings.gateOffsets?.[s] ?? side * min(span, settings.gateSpan?.(s) ?? Infinity)
       gates.push({ s, x: centre(s) + offset })
     }
   }

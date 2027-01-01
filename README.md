@@ -4,7 +4,7 @@ Choose your ride, terrain and mode, then select **Drop in**. Pause and select th
 
 To share a track, choose **Copy link** on the terrain preview or tap the link icon on a phone. Your friend opens the selection screen with that track highlighted and can choose their own ride, mode and weather.
 
-Use the weather controls at the top to choose sunshine, dense fog or falling snow. Switch on **Night** for moonlight and a headlamp. On World Tour runs, cut fine tracks through groomed corduroy or head off piste for deeper powder. Choose **Snow** for fresh powder across the entire run. Records are separate for each ride, slope and mode, and shared across weather conditions.
+Use the weather controls at the top to choose sunshine, dense fog or falling snow. Switch on **Night** for moonlight and a headlamp. On resort pistes, cut fine tracks through groomed corduroy or head off piste for deeper powder. Choose **Snow** for fresh powder across the entire run. Records are separate for each ride, slope and mode, and shared across weather conditions.
 
 - **Snowboard** links wide carves and throws powder off the loaded edge.
 - **Skis** make smooth, wide turns. Hold Shift while steering for a tight skid or reach across for a mute grab in the air.
@@ -18,9 +18,13 @@ Use the weather controls at the top to choose sunshine, dense fog or falling sno
 | Echo Gorge   |  1,920 m | Cut around sandstone fins, bank high in the bowls and dive under three natural arches.                         |
 | Bellfall     |  1,780 m | Choose a side under the lit bridges, then link roof jumps through the village.                                 |
 
-Choose **World Tour** for real mountain descents. [Map credits](public/terrain.html) · [Terrain tools](tools/tour/README.md)
+Choose **World Tour** for real mountain descents. On Everest and Mont Blanc, follow the red pennants through ungroomed snow. The readout below your speed shows altitude and slope angle. Both summit lines are fictional game routes and unsuitable for navigation.
 
-| Descent | Resort | Distance | Line |
+On **Everest** and **Mont Blanc**, press **V** or tap the mountain icon to look around. In clear daylight, select a peak to see its name, elevation and distance. Drag or use the arrow keys to pan. Pinch or use **+** and **−** to zoom. **V** or **Back to snow** returns to your riding camera. A solo run pauses while you look around. In a duel, your rider brakes and the clock keeps running.
+
+[Map credits](public/terrain.html) · [Terrain tools](tools/tour/README.md)
+
+| Descent | Location | Distance | Line |
 | --- | --- | ---: | --- |
 | Luc Alphand | Serre Chevalier, France | 4,298 m | Leave Grand Serre, follow Pylônes under the cable car and open up on the wide pitch to Chantemerle. |
 | Cime Caron | Val Thorens, France | 17,655 m or 18,499 m | Take Raccourci on the left or loop around the ridge on Cime. Both lines descend through Val Thorens and Les Menuires to the clock tower in Saint-Martin-de-Belleville. |
@@ -30,6 +34,8 @@ Choose **World Tour** for real mountain descents. [Map credits](public/terrain.h
 | Corbet’s Couloir | Jackson Hole, USA | 4,509 m | Leave the tram, drop over the lip into Tensleep Bowl, then take the Expert Chutes and Gros Ventre to Teton Village. |
 | Grand Hirafu | Niseko, Japan | 3,818 m | Face Mount Yōtei from Large, carve through Center and the birches on Super, then follow Family into Hirafu. |
 | Homeward Bound | The Remarkables, New Zealand | 2,217 m | Dive off Summit Ridge above the lake, carry speed across The Highway and thread the rock outcrops in Homeward Bowl to the P4 shuttle. |
+| Everest | Khumbu, Nepal | 12,504 m | Drop off the summit ridge to the South Col, tuck across the Western Cwm and weave through the Khumbu Icefall to Base Camp. |
+| Mont Blanc | Chamonix, France | 10,208 m | Dive down the north face, thread the séracs below Grands Mulets and follow the old Piste des Glaciers toward Chamonix. |
 
 - **Freeride** rewards speed and flow. Link carves and close calls for speed.
 - **Freestyle** rewards tricks. Aim between the flags, tuck on the approach and release just before the blue lip. Mix rotations and grabs to build a high score.
@@ -84,6 +90,7 @@ HDR uses WebGPU when available. To compare the same run in WebGL2, open [WebGL2]
 | Frontflip or backflip | Hold ↑ or ↓ in the air                      | Drag up or down and hold  |
 | Grab in Freestyle     | Hold G or Shift                             | Hold Grab                 |
 | Camera                | C while riding                              | Pause → Settings          |
+| Mountain panorama     | V on Everest or Mont Blanc                  | Mountain icon             |
 
 Choose **Follow**, **Wide** or **First person** in **Pause → Settings**. Alpenglow remembers your camera on this device.
 
@@ -134,6 +141,7 @@ Each different consecutive landing raises the next multiplier by 0.25 up to 2×.
 - `npm run arcade:test` checks saving, retry, offline play, ghost replay and game selection in Chromium. It writes test runs to the local [arcade server](../3d-games-server/INTEGRATION.md) at `127.0.0.1:8787`. Start that server before testing records.
 - `npm run multiplayer:test` runs two independent Chromium players through the local game server at `127.0.0.1:8787`. It checks race times, Freestyle scores, reconnecting and changing runs in the same room. It reports WebSocket update rates, traffic and latency.
 - `npm run build` creates the production site in `dist/`.
+- `node tests/tour.js` plays the built World Tour in Chromium. Add `everest montblanc` to check just the two summit descents and their panoramas.
 - `node tests/park.js` plays the built Snow Park with keyboard and touch controls in Chromium.
 - `node tests/audio.js` checks the mute key, sound button, pause and resume in the built game. Add `--webkit` to run it in WebKit.
 - `node tests/resolution.js` checks 3D resolution, HUD and saved settings with keyboard and touch. Add `--webgpu` to require native WebGPU and verify continued riding after device loss. Add `--webkit` to run it in WebKit.

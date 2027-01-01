@@ -1,3 +1,5 @@
+import { summitPennants } from './tour/expedition.js'
+
 const { abs, atan2, sign, min, max } = Math
 
 // Use the line through the measured centre of the trail, including where
@@ -6,6 +8,8 @@ export function directions(c) {
   const point = (s, x = c.centre(s)) => (c.world ? c.world(x, s) : { e: x, n: s })
   const ground = c.ground ?? c.height
   const bends = []
+  // The exposed ridges have long, sweeping bends and no tree line.
+  const threshold = c.settings?.expedition ? 0.2 : c.world ? 0.31 : 0.265
   for (let s = 32; s < c.finish - 28; s += 4) {
     const a = point(max(0, s - 36)),
       b = point(s),
@@ -15,7 +19,7 @@ export function directions(c) {
       x = d.e - b.e,
       z = d.n - b.n
     const turn = atan2(v * x - u * z, u * x + v * z)
-    if (abs(turn) < (c.world ? 0.31 : 0.265)) continue
+    if (abs(turn) < threshold) continue
     bends.push({ at: s, dir: sign(turn), angle: abs(turn) })
   }
   const turns = []
@@ -59,14 +63,12 @@ export function directions(c) {
   return turns.sort((a, b) => a.s - b.s)
 }
 
-export function wayfinding(b, c, night, fog) {
-  if (c.fork) wayfinding(b, c.fork.loop, night, fog)
+function turnBoards(b, c, night, fog) {
   const charcoal = [0.017, 0.026, 0.043, 8],
     steel = [0.38, 0.46, 0.54, 9],
     snow = [0.86, 0.94, 1, 23]
   const amber = fog ? [12, 3.6, 0.035, 29] : night ? [1.48, 0.46, 0.02, 29] : [2.65, 1.14, 0.043, 29]
   const trim = night ? [0.51, 0.59, 0.63, 29] : [1.23, 1.26, 1.3, 8]
-  const ground = c.ground ?? c.height
   // Give the arrows enough depth separation from the backing at the far
   // end of the Belleville valley, 13 km from the scene origin.
   const face = c.id === 'caron' ? 0.235 : 0.148
@@ -96,8 +98,14 @@ export function wayfinding(b, c, night, fog) {
       }
     })
   }
+}
 
+export function wayfinding(b, c, night, fog) {
+  if (c.fork) wayfinding(b, c.fork.loop, night, fog)
+  if (c.settings?.expedition) summitPennants(b, c, directions(c), night, fog)
+  else turnBoards(b, c, night, fog)
   if (!c.park) return
+  const ground = c.ground ?? c.height
   // Dashed blue dye lines converge on the centre of the physical takeoff.
   const dye = night ? [0.014, 0.29, 0.62, 29] : [0.013, 0.27, 0.68, 8]
   for (const j of c.jumps) {

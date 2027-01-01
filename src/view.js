@@ -1,9 +1,10 @@
 import { createModelBuilder } from '@nbonamy/3d'
 import { followCamera } from '@nbonamy/3d-engine-snow/camera.js'
+import { skyline, staticScenery } from '@nbonamy/3d-engine-snow/lookout.js'
 import { grooming } from '@nbonamy/3d-engine-snow/grooming.js'
 import { rider } from '@nbonamy/3d-engine-snow/rider.js'
 import { track, stripIndices, plume, powder } from '@nbonamy/3d-engine-snow/spray.js'
-import { alpineSky, alpineSkyWGSL, panoramaSky } from '@nbonamy/3d-engine-snow/terrain.js'
+import { alpineSky, alpineSkyWGSL, mountainFaces, panoramaSky } from '@nbonamy/3d-engine-snow/terrain.js'
 import { applyWeather, createSnowEngine, snowRendering } from '@nbonamy/3d-engine-snow/weather.js'
 import { wayfinding } from './directions.js'
 import { nightRun } from './tour/hirafu.js'
@@ -48,8 +49,8 @@ const light = {
   },
 }
 
-function backdrop(id, terrain) {
-  if (terrain) return { sky: alpineSky(terrain.sun), skyWGSL: alpineSkyWGSL(terrain.sun) }
+function backdrop(id, terrain, clear) {
+  if (terrain) return { sky: alpineSky(terrain.sun, clear), skyWGSL: alpineSkyWGSL(terrain.sun, clear) }
   if (!light[id]) return panoramaSky()
   return panoramaSky({
     haze: light[id].haze,
@@ -72,14 +73,19 @@ export function createView(canvas, onCanvasChange) {
 
 async function loadCourse(engine, course, onProgress, weather, night, ride, multiplayer) {
   const { id, terrain } = course
+  const expedition = course.settings?.expedition
   const masts = (id === 'hirafu' || course.stadium) && nightRun(course)
   const signs = terrain ? signage(course) : course.stadium && parkSigns()
-  const piste = grooming(course, weather)
+  const piste = expedition ? null : grooming(course, weather)
   const palette = light[id]
   const spray = powder(Math.random, weather, night, 1, piste)
   const tracks = multiplayer ? 2 : 1
   const rivalSpray = powder(Math.random, weather, night, multiplayer ? 1 : 0.24, piste)
-  let player, windowCourse, trace, opponent, rivalTrace
+  let player, windowCourse, trace, opponent, rivalTrace, scenery
+  if (terrain?.peaks) {
+    const { summit, peaks } = terrain
+    Object.assign(terrain, skyline(course.ground, peaks, { summit, ridgeFloor: course.settings.ridgeFloor }))
+  }
   const world = {
     build() {
       const b = createModelBuilder(64, { seed: 67 })
@@ -93,11 +99,12 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       player = rider(b, ride)
       if (multiplayer) opponent = rider(b, ride, true)
       const model = b.finish()
+      if (terrain?.peaks) scenery = staticScenery(model, tracks, terrain)
       windowCourse = setup(model)
       windowCourse(0, 0, 0, -4, 0)
       return model
     },
-    ...backdrop(id, terrain),
+    ...backdrop(id, terrain, expedition),
     aperture: 0,
     environment: { center: [0, 2, 0], resolution: 64 },
     lighting: {
@@ -106,7 +113,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       skyTint: [0.44, 0.68, 1.03],
       ambient: 0.46,
       shadowRadius: 39,
-      exposure: 1.04,
+      exposure: expedition ? 0.95 : 1.04,
     },
     textures: {
       sprite: plume(),
@@ -133,8 +140,8 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
   }
   const { materials } = world.rendering
   if (signs) {
-    // Reserve a sampler for glacier ice only on routes with icy crags.
-    if (!course.settings?.crags?.some((crag) => crag[5])) delete materials.types.ice
+    // Both expeditions also have ice in their custom glacier scenery.
+    if (!expedition && !course.settings?.crags?.some((crag) => crag[5])) delete materials.types.ice
     if (piste) {
       world.textures.corduroy = 'corduroy.webp'
       materials.surfaces.push(piste.surface, { id: 20, roughness: 0.74 })
@@ -151,16 +158,25 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     world.rendering.basicSky = true
     delete world.textures.sky
     world.textures.landscape = new URL(`./tour/data/${id}.webp`, import.meta.url).href
-    materials.surfaces.push({ id: 28, texture: 'landscape', roughness: 0.89 })
+    if (expedition) {
+      mountainFaces(materials, {
+        id: 28, texture: 'landscape', altitude: [2020, 2540], distance: [450, 4100],
+      })
+    } else {
+      materials.surfaces.push({ id: 28, texture: 'landscape', roughness: 0.89 })
+    }
     Object.assign(world.lighting, {
       sun: terrain.sun,
-      sunlight: [3.05, 2.23, 1.55],
+      sunlight: expedition ? [2.4, 2.02, 1.62] : [3.05, 2.23, 1.55],
       skyTint: [0.46, 0.658, 1.04],
       ambient: 0.44,
     })
     world.rendering.haze = {
       color: [0.41, 0.56, 0.78],
-      density: { hirafu: 0.000036, zermatt: 0.000066, remarkables: 0.000031 }[id] ?? 0.000104,
+      density: {
+        hirafu: 0.000036, zermatt: 0.000066, remarkables: 0.000031,
+        everest: 0.000048, montblanc: 0.000055,
+      }[id] ?? 0.000104,
       sunGlow: 0.27,
     }
     // Keep windows and signs distinct from their backing 13 km down the valley.
@@ -184,15 +200,17 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
     tint: id === 'bell' ? [0.12, 0.17, 0.32] : undefined,
   })
   const scene = await engine.load(world, { onProgress })
-  const follow = followCamera({ course, ride, multiplayer, gradeFactor: id === 'hirafu' ? 0.74 : undefined })
+  const follow = followCamera({
+    course, ride, multiplayer, gradeFactor: id === 'hirafu' ? 0.74 : undefined, clearValley: expedition,
+  })
 
   function resize() {
     scene.resize(innerWidth, innerHeight, { maxDpr: 1.8, maxPixels: 2350000 })
   }
 
   let showingGhost = false
-  function draw(r, t, delta, brake, ghost, other, playing = false, cameraMode = 'follow') {
-    const pose = follow.begin(scene, r, false, cameraMode)
+  function draw(r, t, delta, brake, ghost, other, playing = false, cameraMode = 'follow', lookout) {
+    const pose = follow.begin(scene, r, !!lookout, lookout ? 'follow' : cameraMode)
     let extra
     if (multiplayer) {
       const rival = follow.project(other)
@@ -208,7 +226,7 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       rivalTrace(scene, other, rivalSpread)
       if (visible) extra = rivalSpray(null, other, t, delta, other.braking > 0.3, rivalSpread)
     } else if (ghost || showingGhost) {
-      const replay = ghost && !r.finished && ghostPose(ghost.frames, course, r.time, ride)
+      const replay = !lookout && ghost && !r.finished && ghostPose(ghost.frames, course, r.time, ride)
       const copy = replay && follow.project(replay)
       const opacity = copy ? ghostOpacity(pose, copy) : 0
       if (opacity > 0) {
@@ -219,16 +237,22 @@ async function loadCourse(engine, course, onProgress, weather, night, ride, mult
       } else if (showingGhost) scene.setTranslucentCopies([])
       showingGhost = opacity > 0
     }
-    const spread = player.animate(scene, pose, t)
-    trace(scene, r, spread)
-    spray(scene, r, t, delta, brake, spread, extra)
+    const spread = player.animate(scene, lookout ? null : pose, t)
+    if (lookout) scene.setSprites([])
+    else {
+      trace(scene, r, spread)
+      spray(scene, r, t, delta, brake, spread, extra)
+    }
     follow.update(scene, r, pose, t, delta, other, windowCourse)
+    if (lookout) lookout.aim(scene.camera, scenery, scene.uniforms.cutoutMap?.value?.image)
+    else scene.camera.near = world.rendering.camera.near
     scene.camera.updateProjectionMatrix()
     if (night && scene.uniforms.fixtureDirection) {
       if (masts) masts.follow(scene.uniforms, r.s)
       follow.aimLamp(scene.uniforms, r, pose)
     }
-    scene.render(t, false, playing)
+    scene.render(t, false, playing && !lookout)
+    lookout?.label(scene.camera)
     return scene
   }
   return { resize, draw }

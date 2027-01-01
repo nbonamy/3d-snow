@@ -67,10 +67,11 @@ body > canvas {
 }
 #error[hidden],
 #loading[hidden],
+#peaks[hidden],
 body:not([data-state='loading']) #loading,
 [data-state='loading'] nav,
 [data-state='loading'] main,
-body:not([data-state='riding']) :is(aside, #pause, #jump, #grab, #spin),
+body:not([data-state='riding']) :is(aside, #pause, #peaks, #jump, #grab, #spin),
 [data-state='riding'] main,
 [data-state='welcome'] :is(nav, main),
 [data-state='finished'] :is(#restart, .hints),
@@ -79,6 +80,9 @@ body:not([data-state='finished']) #result,
 #off,
 .muted #waves {
   display: none;
+}
+body:has(#lookout[open]) :is(aside, nav, #jump, #grab, #spin) {
+  visibility: hidden;
 }
 .muted #off {
   display: block;
@@ -552,6 +556,13 @@ time {
 }
 #pace {
   position: relative;
+}
+#altimeter:not(:empty) {
+  margin-top: 5px;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  font-size: clamp(11px, 1.24vw, 18px);
 }
 .actions {
   display: grid;

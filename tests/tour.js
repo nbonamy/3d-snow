@@ -15,7 +15,7 @@ const browser = await chromium.launch({
 })
 const errors = []
 const page = await browser.newPage({ viewport: { width: 1180, height: 742 } })
-await mockAnalytics(page)
+const events = await mockAnalytics(page)
 page.on('pageerror', (err) => errors.push(err.message))
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push(m.text())
@@ -97,16 +97,50 @@ try {
   assert.ok(credits.ok())
   const map = page.locator('#route-map')
   const piste = page.locator('#piste')
+  const altimeter = page.locator('#altimeter')
   for (const id of chosen.length ? chosen : ids) {
     assert.ok((await credits.text()).includes('tour/' + id + '.json'))
     const route = page.locator('button[data-slope=' + id + ']')
     await route.focus()
     await page.keyboard.press('Enter')
     assert.equal(await route.getAttribute('aria-pressed'), 'true')
+    const artwork = await page.locator('#terrain-title').evaluate(async (el) => {
+      const image = new Image()
+      image.src = getComputedStyle(el).backgroundImage.match(/url\("(.*?)"\)/)[1]
+      await image.decode()
+      return new URL(image.src).pathname
+    })
+    assert.ok(artwork.endsWith('/setup/' + id + '.webp'), id + ' is showing the wrong mountain')
     await page.click('#start')
     await page.waitForSelector('body[data-state=riding][data-slope=' + id + ']')
     assert.equal(await page.textContent('#slope b'), tour[id].name)
     assert.equal(await page.textContent('#distance'), tour[id].finish.toLocaleString('en-US') + ' m')
+    assert.equal(await page.isVisible('#peaks'), !!tour[id].expedition)
+    if (tour[id].expedition) {
+      await page.keyboard.press('v')
+      await page.waitForSelector('#lookout[open] #skyline button:visible')
+      const progress = () => page.locator('#progress').getAttribute('style')
+      const here = await progress()
+      assert.equal(await page.isVisible('#pace'), false)
+      const labels = await page.locator('#skyline button:visible strong').allTextContents()
+      const expected = id === 'everest' ? 'Lhotse' : 'Aiguille de Charlanon'
+      assert.ok(labels.includes(expected), 'Missing ' + expected + ' among ' + labels.join(', '))
+      const bearing = await page.textContent('#compass')
+      await page.keyboard.press('ArrowRight')
+      await page.waitForFunction((b) => document.querySelector('#compass').textContent !== b, bearing)
+      assert.equal(await progress(), here, 'Riding continued while looking around')
+      await page.keyboard.press('v')
+      assert.equal(await page.isVisible('#lookout'), false)
+      await page.waitForFunction(() => window.runEvents?.at(-1) === 'resume')
+      await page.click('#peaks')
+      await page.click('#back-to-snow')
+      assert.equal(await page.isVisible('#pace'), true)
+      await page.waitForFunction(() => window.runEvents?.at(-1) === 'resume')
+      assert.deepEqual((await events()).slice(-4), ['pause', 'resume', 'pause', 'resume'])
+    } else {
+      await page.keyboard.press('v')
+      assert.equal(await page.isVisible('#lookout'), false)
+    }
     await page.keyboard.down('ArrowLeft')
     await page.waitForTimeout(330)
     await page.keyboard.up('ArrowLeft')
@@ -123,6 +157,12 @@ try {
     const before = await metres()
     const speed = Number(await page.textContent('#pace strong'))
     assert.ok(speed > 5 && before > 3, id + ' did not advance')
+    if (tour[id].expedition) {
+      assert.match(await altimeter.textContent(), /^\d,\d{3} m · \d{1,2}°$/)
+      assert.ok(await altimeter.isVisible())
+    } else {
+      assert.equal(await altimeter.textContent(), '', 'Summit reading carried over to ' + id)
+    }
     const [, panel, colour, name = panel] = tour[id].signs[0]
     assert.equal(await piste.locator('span:last-child').textContent(), name.replace(/^\d+ /, ''))
     assert.equal(await piste.getByRole('img').getAttribute('data-colour'), colour)
@@ -145,7 +185,7 @@ try {
     assert.ok(drawn, id + ' route map missing rider or piste')
     await page.keyboard.up('Space')
     await page.screenshot({ path: '.check/' + (target ? 'live-' : 'local-') + id + '.jpg', quality: 90 })
-    if (id === 'zermatt') {
+    if (id === 'zermatt' || tour[id].expedition) {
       await page.setViewportSize({ width: 320, height: 568 })
       const label = await piste.boundingBox()
       assert.ok(label.x > 0 && Math.abs(label.x + label.width / 2 - 160) < 1)
@@ -153,7 +193,11 @@ try {
       const clock = await page.locator('time').boundingBox()
       assert.ok(pace.x + pace.width < label.x && label.x + label.width < clock.x)
       assert.ok(await page.locator('#gates').isHidden())
-      assert.equal(await piste.getByRole('img').textContent(), '85')
+      if (id === 'zermatt') assert.equal(await piste.getByRole('img').textContent(), '85')
+      else {
+        const reading = await altimeter.boundingBox()
+        assert.ok(reading.x >= 0 && reading.x + reading.width < label.x && reading.y + reading.height <= 568)
+      }
       await page.setViewportSize(viewport)
     }
     await page.click('#restart')

@@ -1,6 +1,8 @@
 import './style.css'
 import { sound } from '@nbonamy/3d-engine-snow/audio.js'
 import { rideControls } from '@nbonamy/3d-engine-snow/controls.js'
+import { panorama } from '@nbonamy/3d-engine-snow/lookout.js'
+import '@nbonamy/3d-engine-snow/lookout.css'
 import { railName, railPoints } from '@nbonamy/3d-engine-snow/rails.js'
 import { createView } from './view.js'
 import { cameraSelector } from './settings.js'
@@ -34,7 +36,7 @@ import { Match } from './match.js'
 import { invitations, lobby } from './lobby.js'
 import { scoreSnow } from './score-snow.js'
 import { routeMap } from './route-map.js'
-import { pisteDisplay } from './tour/piste.js'
+import { expeditionReading, pisteDisplay } from './tour/piste.js'
 
 const $ = (selector) => document.querySelector(selector)
 const trackRun = trackRuns('alpenglow')
@@ -60,6 +62,8 @@ const clock = (t, digits = 2) => {
 const points = (n) => n.toLocaleString('en-US') + ' pts'
 const active = () => state === 'riding'
 const controls = rideControls({ rider: () => r, active })
+const lookout = panorama(() => r, controls.clear, { preferAhead: true })
+const peaks = $('#peaks')
 const settings = $('#settings')
 const formatBest = (best, mode) => (mode === 'freestyle' ? points(best.value) : clock(best.value / 1000))
 const scoreboard = $('#duel-scores')
@@ -67,11 +71,13 @@ const callout = $('#callout')
 const scoreEffect = scoreSnow($('#score-snow'), callout)
 const drawRoute = routeMap($('#route-map'))
 const showPiste = pisteDisplay($('#piste'))
+const altimeter = $('#altimeter')
 const runCaption = $('#run-caption')
 const runStat = $('#run-stat')
 $('#perfect span').textContent = 'Perfect ×' + perfectBonus
 
 function change(next) {
+  if (lookout.isOpen()) lookout.close()
   trackRun(next, r, !!match)
   state = body.dataset.state = next
   if (next !== 'paused' && settings.open) settings.close()
@@ -131,9 +137,28 @@ function mute() {
   $('#audio').classList.toggle('muted', muted)
   $('#audio').setAttribute('aria-label', muted ? 'Unmute' : 'Mute')
 }
+function lookAround() {
+  if (!active() || peaks.hidden || lookout.isOpen()) return
+  lookout.open(current)
+  if (!match) {
+    audio.silence()
+    trackRun('paused', r)
+  }
+}
+$('#lookout').addEventListener('close', () => {
+  if (!active() || lookout.isOpen()) return
+  peaks.blur()
+  if (!match) {
+    last = performance.now()
+    audio.wake()
+    trackRun('riding', r)
+  }
+})
 function updateStats() {
   drawRoute(r)
   showPiste(r)
+  const reading = expeditionReading(r)
+  if (altimeter.textContent !== reading) altimeter.textContent = reading
   const { tucking, ready, spinHeld, grabHeld } = controls.status()
   const clear = canTrick(r)
   const grinding = !!r.rail
@@ -242,6 +267,7 @@ function updateStats() {
 }
 $('#go').onclick = () => ride()
 $('#pause').onclick = pause
+peaks.onclick = lookAround
 $('#restart').onclick = () => ride(true)
 $('#audio').onclick = mute
 $('#open-settings').onclick = () => settings.showModal()
@@ -265,16 +291,18 @@ const onCanvasChange = controls.bindTouch({
 addEventListener('pointerdown', () => controls.cancelSwitch())
 addEventListener('keydown', (e) => {
   if (!e.repeat) controls.cancelSwitch()
-  if (picker.open || settings.open || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
+  if (picker.open || settings.open || lookout.isOpen() || $('#arcade').open || state === 'loading' || e.ctrlKey || e.altKey || e.metaKey) return
   const c = e.code
   if (c === 'Enter' && e.target instanceof HTMLButtonElement) return
   if (c === 'Space' && !active() && e.target.closest?.('button, a')) return
   if (c === 'Enter' && e.target.closest?.('a')) return
   if (c === 'Space' || c.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
-  if (camera && c === 'KeyC') {
-    if (active() && !e.shiftKey && !e.target.closest?.('button, a, input, select, textarea, [contenteditable]'))
-      camera.cycle()
+  if (c === 'KeyC' || c === 'KeyV') {
+    if (active() && !e.shiftKey && !e.target.closest?.('button, a, input, select, textarea, [contenteditable]')) {
+      if (c === 'KeyV') lookAround()
+      else camera?.cycle()
+    }
     return
   }
   if (active()) controls.keyDown(c)
@@ -694,6 +722,7 @@ async function loadRun(session) {
     showRenderer(renderer)
     body.dataset.run = mode
     body.dataset.slope = id
+    peaks.hidden = !next.course.terrain?.peaks?.length
     $('#slope b').textContent = slope.name
     $('#distance').textContent = distance(slope.finish)
     current = pending
@@ -746,11 +775,16 @@ async function loadRun(session) {
   }
 }
 function run() {
+  // A duel keeps running for both riders. Brake while surveying the peaks.
+  const hold = () => ({ brake: !r.air })
   function frame(now) {
     if (picker.open || state === 'loading' || !draw) return requestAnimationFrame(frame)
     const delta = clamp((now - last) / 1000, 0, 0.1)
     last = now
-    const brake = controls.braking()
+    const surveying = lookout.isOpen()
+    const frozen = surveying && !match
+    if (surveying) lookout.pan(delta)
+    const brake = surveying ? !r.air : controls.braking()
     const before = r.hits
     let other
     if (match) {
@@ -758,12 +792,12 @@ function run() {
         const countdown = match.countdown
         if (!countdown && state === 'countdown') change(r.finished ? 'finished' : 'riding')
         $('#countdown').textContent = countdown || (match.room.now() - match.at < 590 ? 'Go!' : '')
-        match.frame(controls.read, controls.afterTick)
+        match.frame(surveying ? hold : controls.read, controls.afterTick)
       }
       other = match.heat.opponent()
       if (active()) updateScores(match.heat)
       if (state === 'finished' && match.phase !== 'finished') matchOverlay()
-    } else if (active()) {
+    } else if (active() && !frozen) {
       accumulator += delta
       while (accumulator >= dt) {
         advance(r, controls.read())
@@ -772,7 +806,7 @@ function run() {
         accumulator -= dt
       }
     }
-    if (active()) {
+    if (active() && !frozen) {
       audio.update(r, brake, before !== r.hits)
       updateStats()
       if (r.finished) change('finished')
@@ -783,8 +817,12 @@ function run() {
         accumulator -= dt
       }
     }
-    if (state !== 'paused') elapsed += delta
-    const renderer = draw(r, elapsed, state === 'paused' ? 0 : delta, brake, current.ghost, other, active(), camera?.mode)
+    const step = state === 'paused' || frozen ? 0 : delta
+    elapsed += step
+    const renderer = draw(
+      r, elapsed, step, brake, current.ghost, other, active(), camera?.mode,
+      lookout.isOpen() ? lookout : null,
+    )
     showRenderer(renderer)
     requestAnimationFrame(frame)
   }

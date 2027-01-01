@@ -5,10 +5,23 @@ import { gunzipSync } from 'node:zlib'
 import { slopes } from '../src/courses.js'
 import { buildTour, decode } from '../src/tour/course.js'
 import { tour } from '../src/tour/index.js'
-import { pisteAt, pisteLabel } from '../src/tour/piste.js'
+import { pisteAt, pisteLabel, expeditionReading } from '../src/tour/piste.js'
 
 const route = (id) => ({ settings: tour[id] })
 const label = (course, s) => pisteLabel(course.settings, pisteAt(course, s))
+
+test('summit readout uses rider altitude and the snow pitch across the face, independent of heading', () => {
+  const course = {
+    settings: { expedition: true },
+    world: (x, s) => ({ e: -s, n: x }),
+    ground: (e, n) => 8800 + 0.6 * e - 0.8 * n,
+  }
+  const rider = { course, x: 2, s: 7, y: 8794.7 }
+  assert.equal(expeditionReading(rider), '8,795 m · 45°')
+  assert.equal(expeditionReading({ ...rider, heading: 1, air: 1, y: 8801 }), '8,801 m · 45°')
+  assert.equal(expeditionReading({ course: route('caron') }), '')
+  assert.equal(expeditionReading({ course: slopes.ambre.modes.freeride }), '')
+})
 
 test('only real mountains identify a piste, including the first and final metres', () => {
   for (const { modes } of Object.values(slopes)) assert.equal(pisteAt(modes.freeride, 200), undefined)
